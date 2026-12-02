@@ -1,0 +1,2 @@
+# Ficheros de la DGT tal cual (ISO-8859-1, fin de línea LF): git no debe convertirlos.
+tests/fixtures/* -text
