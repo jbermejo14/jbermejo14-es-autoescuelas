@@ -19,6 +19,8 @@ const DATASET_PATH = join(process.cwd(), 'data', 'exams-12m.json');
 const SLUG_JOINER = '-';
 const GROUP_KEY_SEPARATOR = '\u0000';
 const NAME_LOCALE = 'es';
+const FREE_TURN_CODE_SUFFIX = '0000';
+const FREE_TURN_NAME = 'TURNO LIBRE';
 const WORD_SEPARATORS = /([ \-/]+)/;
 const LOWERCASE_WORDS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'e', 'en']);
 const KEEP_CASE_WORD = /[\d.]/;
@@ -36,7 +38,9 @@ export interface School {
   sections: string[];
   /** Exámenes de todas las pruebas en 12 meses (siempre el total de la autoescuela). */
   exams: number;
-  /** Tiene página propia (`exams >= MIN_EXAMS_FOR_PAGE`). */
+  /** Agrupa a quienes se presentan sin autoescuela (ver `isFreeTurn`): sin página ni clasificación. */
+  freeTurn: boolean;
+  /** Tiene página propia (`exams >= MIN_EXAMS_FOR_PAGE` y no es turno libre). */
   hasPage: boolean;
   /** Provincia con más exámenes de la autoescuela; `null` si todas sus filas tienen provincia `N.D.`. */
   province: string | null;
@@ -133,8 +137,17 @@ function mainProvince(data: SchoolData): string | null {
   return best === null ? null : best.province;
 }
 
+/**
+ * Turno libre: el código `<provincia>0000` (sin espacios) con nombre « TURNO LIBRE ». No es una autoescuela,
+ * sino quienes se presentan por libre.
+ */
+export function isFreeTurn(code: string, name: string): boolean {
+  return code.replaceAll(' ', '').endsWith(FREE_TURN_CODE_SUFFIX) && name.trim().toUpperCase() === FREE_TURN_NAME;
+}
+
 function buildSchool(data: SchoolData): School {
   const exams = examsOf(data.results);
+  const freeTurn = isFreeTurn(data.code, data.name);
   return {
     code: data.code,
     name: data.name,
@@ -142,7 +155,8 @@ function buildSchool(data: SchoolData): School {
     slug: schoolSlug(data.code, data.name),
     sections: data.sections,
     exams,
-    hasPage: exams >= MIN_EXAMS_FOR_PAGE,
+    freeTurn,
+    hasPage: !freeTurn && exams >= MIN_EXAMS_FOR_PAGE,
     province: mainProvince(data),
     results: data.results,
     byProvince: data.byProvince,
@@ -201,13 +215,14 @@ function compareNames(a: School, b: School): number {
 }
 
 /**
- * Clasifica las autoescuelas por porcentaje de aprobados en una prueba. Solo entran las que tienen al
+ * Clasifica las autoescuelas (sin el turno libre) por porcentaje de aprobados en una prueba. Solo entran las que tienen al
  * menos `MIN_EXAMS_FOR_RATE` exámenes en ella. Orden: porcentaje descendente, después nº de exámenes
  * descendente y por último nombre.
  */
 export function rankSchools(schools: School[], key: ResultKey): RankedSchool[] {
   const ranked: RankedSchool[] = [];
   for (const school of schools) {
+    if (school.freeTurn) continue;
     const tally = findResult(school.results, key);
     if (tally === undefined) continue;
     const exams = tally.passed + tally.failed;

@@ -11,6 +11,7 @@ function school(overrides: Partial<School>): School {
     slug: 'z0001-munoz',
     sections: ['01'],
     exams: 100,
+    freeTurn: false,
     hasPage: true,
     province: 'Zaragoza',
     results: [],

@@ -85,6 +85,8 @@ Decisiones del 2/12/2026 (revisión de A2):
 - **Total frente a provincia.** Las filas con provincia `N.D.` cuentan en el total de una autoescuela pero no en ninguna provincia, así que su total y su resultado en la provincia suelen diferir. Regla: la página de la autoescuela muestra su **total** como dato principal; las clasificaciones de provincia y de centro y la comparación con la media provincial usan los resultados de la autoescuela **en esa provincia o centro**, con la etiqueta « en la provincia » / « en este centro ».
 - **Ñ en la fuente.** Algunos nombres traen « / » en lugar de « Ñ » (« MU/OZ », « CORU/A »; 10 casos, todos Ñ). Se restaura con `(p{L})/(p{L})` → `$1Ñ$2` en una función compartida que usan el nombre mostrado y el slug.
 - **Siglas societarias** (SL, SLL, SLU, SA, CB, SCP) en mayúsculas en el nombre mostrado; el resto de siglas no se toca (sin regla fiable).
+- **Turno libre.** Los códigos `<provincia>0000` con nombre « TURNO LIBRE » (52, uno por provincia) agrupan a quienes se presentan sin autoescuela. No son una autoescuela: sin página propia, fuera de clasificaciones y del buscador; la página de su provincia los muestra aparte como « Turno libre (sin autoescuela) ».
+- **Páginas solo HTML.** La exportación supera los 20 000 ficheros por Worker. Las páginas `autoescuela/*` se publican solo como HTML (`paginasSoloHtml` en `ododex-sitio/config/secciones.json`, sin ficheros RSC) y se enlazan siempre con `<a href>` normal (componente `InternalLink` como en gasolineras), nunca con `next/link`.
 - `next build` se ejecuta siempre desde la raíz del proyecto (lo hace `construir.mjs`), por eso `loadDataset()` resuelve la ruta desde `process.cwd()`.
 
 ### A3 — web Next.js
@@ -98,7 +100,7 @@ Rutas (estáticas, `dynamicParams = false`):
 | `/` | h1 « Aprobados por autoescuela: datos oficiales de la DGT », buscador (cliente, sobre `search-index.json`), media nacional del práctico y teórico del B, enlaces a las 52 provincias, explicación de los datos y sus límites, FAQ |
 | `/provincia/<slug>` | media provincial (práctico y teórico del B), clasificación de autoescuelas por práctico del B (con nº de exámenes), enlaces a sus centros de examen |
 | `/centro-examen/<slug>` | media del centro y clasificación de las autoescuelas que examinan allí |
-| `/autoescuela/<slug>` | resultados por permiso y prueba (tabla), comparación con la media de su provincia y de su centro, reparto de aprobados por convocatoria, secciones, centros donde examina |
+| `/autoescuela/<slug>` | resultados por permiso y prueba (tabla), comparación con la media de su provincia y de su centro, parte de los aprobados que aprobó a la primera (el dataset solo conserva la primera convocatoria), secciones, centros donde examina |
 
 Reglas de presentación:
 

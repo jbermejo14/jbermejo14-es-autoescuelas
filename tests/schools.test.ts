@@ -16,6 +16,7 @@ import {
   schoolsWithPage,
   provinces,
   examCentres,
+  isFreeTurn,
 } from '../lib/schools';
 import { restoreEnye } from '../lib/slug';
 import type { School } from '../lib/schools';
@@ -240,4 +241,25 @@ test('centros con nombre distinto de la provincia y autoescuela en dos centros d
   assert.deepEqual(calatayud?.schools.map((school) => school.results[0].passed), [10]);
   assert.deepEqual(capital?.schools.map((school) => school.results[0].passed), [30]);
   assert.equal(model.provinces.find((province) => province.name === 'Zaragoza')?.schools.length, 1);
+});
+
+test('turno libre: código acabado en 0000 sin espacios y nombre TURNO LIBRE', () => {
+  assert.equal(isFreeTurn('Z 0000', 'TURNO LIBRE'), true);
+  assert.equal(isFreeTurn('AB0000', 'Turno Libre'), true);
+  assert.equal(isFreeTurn('Z 0000', 'OTRA'), false);
+  assert.equal(isFreeTurn('Z 0252', 'TURNO LIBRE'), false);
+});
+
+test('turno libre: sin página y fuera de la clasificación, pero dentro de la provincia', () => {
+  const data = dataset([
+    schoolData('Z 0000', 'TURNO LIBRE', { Zaragoza: [result(300, 300)] }),
+    schoolData('Z 0001', 'REAL', { Zaragoza: [result(30, 30)] }),
+  ]);
+  const model = buildSchoolsModel(data);
+  const free = model.schools.find((school) => school.code === 'Z 0000');
+  assert.equal(free?.freeTurn, true);
+  assert.equal(free?.hasPage, false);
+  const zaragoza = model.provinces.find((province) => province.name === 'Zaragoza');
+  assert.equal(zaragoza?.schools.length, 2);
+  assert.deepEqual(rankSchools(zaragoza?.schools ?? [], HEADLINE).map((row) => row.school.code), ['Z 0001']);
 });
