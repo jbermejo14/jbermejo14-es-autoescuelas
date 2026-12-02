@@ -80,6 +80,13 @@ export function rankSchools(schools: School[], key: ResultKey): RankedSchool[]; 
 
 Los slugs no deben chocar (prueba sobre los datos reales). Las cifras que se muestran se redondean a un decimal (`48,1 %`).
 
+Decisiones del 2/12/2026 (revisión de A2):
+
+- **Total frente a provincia.** Las filas con provincia `N.D.` cuentan en el total de una autoescuela pero no en ninguna provincia, así que su total y su resultado en la provincia suelen diferir. Regla: la página de la autoescuela muestra su **total** como dato principal; las clasificaciones de provincia y de centro y la comparación con la media provincial usan los resultados de la autoescuela **en esa provincia o centro**, con la etiqueta « en la provincia » / « en este centro ».
+- **Ñ en la fuente.** Algunos nombres traen « / » en lugar de « Ñ » (« MU/OZ », « CORU/A »; 10 casos, todos Ñ). Se restaura con `(p{L})/(p{L})` → `$1Ñ$2` en una función compartida que usan el nombre mostrado y el slug.
+- **Siglas societarias** (SL, SLL, SLU, SA, CB, SCP) en mayúsculas en el nombre mostrado; el resto de siglas no se toca (sin regla fiable).
+- `next build` se ejecuta siempre desde la raíz del proyecto (lo hace `construir.mjs`), por eso `loadDataset()` resuelve la ruta desde `process.cwd()`.
+
 ### A3 — web Next.js
 
 Base técnica: la de `../bareme-kilometrique-fr` (Next.js 16 export estático, Tailwind 4 con `postcss-tailwind-windows.cjs`, `tests/support/register.mjs` + `ts-loader.mjs`, mismas versiones fijadas). Piezas españolas copiadas de `../es-itv` y adaptadas: páginas legales `aviso-legal`, `privacidad`, `cookies` con `lib/legal.ts` / `lib/legalPages.ts` y `config/titular.example.json`; `Footer` + red de Ododex (`lib/network.ts`, lee `ODODEX_RED_ENLACES`), `ConsentSettingsButton`, `AdSenseScript`, `AdSlot`, `Breadcrumbs`, `JsonLd`, `Header`, `BrandLogo`, `site.ts` con `BASE_PATH = '/es/autoescuelas'`. Imagen OG de es-itv.
