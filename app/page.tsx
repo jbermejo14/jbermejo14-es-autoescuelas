@@ -8,13 +8,16 @@ import { FaqSection } from '@/components/FaqSection';
 import { HeadlineCards } from '@/components/HeadlineCards';
 import { HomeSearch } from '@/components/HomeSearch';
 import { JsonLd } from '@/components/JsonLd';
+import { ProvinceRankingsPreview } from '@/components/ProvinceRankingsPreview';
+import { formatPeriod } from '@/lib/format';
 import { HOME_FAQ } from '@/lib/homeContent';
 import { provinceLabel } from '@/lib/labels';
 import { faqJsonLd, toMetadata } from '@/lib/pageMetadata';
 import { HOME_PATH, provincePath } from '@/lib/routes';
 import { loadDataset } from '@/lib/schools';
 import { homeSeo } from '@/lib/seo';
-import { provincesByLabel } from '@/lib/siteData';
+import { absoluteUrl } from '@/lib/site';
+import { provinceRankings, provincesByLabel } from '@/lib/siteData';
 import { SCOPE_TOTAL } from '@/lib/texts';
 
 export function generateMetadata(): Metadata {
@@ -23,8 +26,18 @@ export function generateMetadata(): Metadata {
 
 export default function HomePage() {
   const dataset = loadDataset();
+  const webAppJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'Aprobados por autoescuela: datos oficiales de la DGT',
+    url: absoluteUrl(HOME_PATH),
+    applicationCategory: 'EducationalApplication',
+    operatingSystem: 'All',
+    inLanguage: 'es',
+  };
   return (
     <main className="main-wrapper flex flex-col gap-8">
+      <JsonLd data={webAppJsonLd} />
       <JsonLd data={faqJsonLd(HOME_FAQ)} />
       <div>
         <Breadcrumbs items={[{ name: 'Inicio', url: HOME_PATH }]} />
@@ -34,6 +47,9 @@ export default function HomePage() {
         <p className="text-muted max-w-3xl">
           Porcentaje de aprobados de cada autoescuela en los exámenes de la DGT, por provincia y centro de examen, calculado a partir de los microdatos oficiales. Son datos, no valoraciones: lee antes cómo interpretarlos.
         </p>
+        <p className="text-xs text-muted mt-2">
+          Periodo oficial DGT analizado: {formatPeriod(dataset.period)}.
+        </p>
       </div>
       <HomeSearch />
       <HeadlineCards
@@ -42,6 +58,7 @@ export default function HomePage() {
         headingId="national-title"
         heading="Media nacional"
       />
+      <ProvinceRankingsPreview rows={provinceRankings()} limit={5} showAllLink />
       <AdSlot />
       <section aria-labelledby="provinces-title">
         <h2 id="provinces-title" className="text-xl font-bold mb-3">

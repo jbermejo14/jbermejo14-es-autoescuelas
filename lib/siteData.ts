@@ -1,7 +1,8 @@
 // Acceso por slug o nombre a provincias, centros y autoescuelas. Solo para servidor (lee el dataset con fs).
 import type { ExamCentre, Province, School } from './schools';
-import { provinceLabel } from './labels';
-import { examCentres, provinces, schoolsWithPage } from './schools';
+import { provinceLabel, THEORY_B } from './labels';
+import { summarizeResult } from './results';
+import { examCentres, HEADLINE, provinces, schoolsWithPage } from './schools';
 
 function siteDataIndex<T>(items: T[], keyOf: (item: T) => string): Map<string, T> {
   return new Map(items.map((item) => [keyOf(item), item]));
@@ -51,4 +52,34 @@ export function centresOfProvince(provinceName: string): ExamCentre[] {
     }
   }
   return centresByProvinceIndex.get(provinceName) ?? [];
+}
+
+export interface ProvinceRankingRow {
+  slug: string;
+  label: string;
+  practicalRate: number;
+  practicalExams: number;
+  practicalFirstShare: number;
+  theoryRate: number | null;
+  schoolsCount: number;
+}
+
+/** Provincias ordenadas de mayor a menor % de aprobados en el práctico del permiso B. */
+export function provinceRankings(): ProvinceRankingRow[] {
+  const rows: ProvinceRankingRow[] = [];
+  for (const province of provinces()) {
+    const practical = summarizeResult(province.results, HEADLINE);
+    if (practical?.rate == null) continue;
+    const theory = summarizeResult(province.results, THEORY_B);
+    rows.push({
+      slug: province.slug,
+      label: provinceLabel(province.name),
+      practicalRate: practical.rate,
+      practicalExams: practical.exams,
+      practicalFirstShare: practical.firstShare ?? 0,
+      theoryRate: theory?.rate ?? null,
+      schoolsCount: province.schools.filter((school) => !school.freeTurn).length,
+    });
+  }
+  return rows.sort((a, b) => b.practicalRate - a.practicalRate || b.practicalExams - a.practicalExams);
 }

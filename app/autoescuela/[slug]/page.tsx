@@ -5,6 +5,7 @@ import { AdSlot } from '@/components/AdSlot';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { DataNotice } from '@/components/DataNotice';
 import { HeadlineCards } from '@/components/HeadlineCards';
+import { NetworkLinks, provinceNetworkKey } from '@/components/NetworkLinks';
 import { PlaceComparisonTable, SchoolResultTables } from '@/components/SchoolTables';
 import { provinceLabel, schoolHeading } from '@/lib/labels';
 import { toMetadata } from '@/lib/pageMetadata';
@@ -112,6 +113,7 @@ export default async function SchoolPage({ params }: Props) {
         </section>
       )}
       <DataNotice />
+      {school.province !== null && <NetworkLinks pageKey={provinceNetworkKey(school.province)} />}
     </main>
   );
 }

@@ -3,7 +3,7 @@
 import type { ExamsPeriod, ResultEntry } from './aggregate';
 import { formatExams, formatPercentPlain, formatPeriod } from './format';
 import { centreLabel, centreWithProvince, provinceLabel, schoolHeading } from './labels';
-import { HOME_PATH, examCentrePath, provincePath, schoolPath } from './routes';
+import { HOME_PATH, RANKINGS_PATH, examCentrePath, provincePath, schoolPath } from './routes';
 import { HEADLINE, examCentres, schoolsWithPage } from './schools';
 import type { ExamCentre, Province, School } from './schools';
 import { summarizeResult } from './results';
@@ -70,6 +70,21 @@ export function homeSeo(period: ExamsPeriod): PageMeta {
       `Porcentaje de aprobados de cada autoescuela en los exámenes de la DGT, por provincia y centro de examen. Datos oficiales: ${months}.`,
     ]),
     path: HOME_PATH,
+  };
+}
+
+export function rankingsSeo(period: ExamsPeriod): PageMeta {
+  const months = formatPeriod(period);
+  return {
+    title: seoFitTitle([
+      'Mejores y peores provincias para aprobar el carnet',
+      'Ranking de provincias por aprobados DGT',
+    ]),
+    description: seoFitDescription([
+      `Ranking de mejores y peores provincias para aprobar el práctico del carnet B según datos oficiales de la DGT (${months}).`,
+      'Ranking de provincias con mayor y menor porcentaje de aprobados en el examen práctico y teórico del permiso B según datos oficiales DGT.',
+    ]),
+    path: RANKINGS_PATH,
   };
 }
 
