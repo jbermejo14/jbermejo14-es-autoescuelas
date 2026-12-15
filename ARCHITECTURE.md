@@ -128,3 +128,126 @@ Anuncios: 1–2 `AdSlot` por página.
 ## 5. Mantenimiento
 
 Cada mes la DGT publica un mes nuevo: `npm run build-data` (descarga los 12 últimos), revisar el informe de cambios, compilar y desplegar. Si se automatiza la actualización de gasolineras con GitHub Actions, añadir este paso al mismo flujo con frecuencia mensual.
+
+## 6. Mapa de aprobados por centro de examen (15/12/2026)
+
+### 6.1 Objetivo y alcance
+
+Página `/mapa` con un mapa interactivo (Leaflet + teselas de OpenStreetMap) de los **centros de examen** de la DGT coloreados por su porcentaje de aprobados en la prueba elegida. Responde a « ¿dónde se aprueba más? » y « ¿qué centro y autoescuelas tengo cerca? ». La mayor parte del tráfico es móvil: el diseño se piensa primero para 375 px de ancho.
+
+Qué no hace: no sitúa autoescuelas (la fuente no da su dirección; situarlas en su centro de examen sería engañoso). No dibuja provincias como polígonos. El punto de un centro es el **municipio** del centro, no su dirección exacta, y se dice así en la página.
+
+Se excluyen del mapa los centros « (municipio sin especificar) »: no tienen lugar. Siguen en sus páginas de provincia.
+
+### 6.2 Módulo M1 — ubicaciones de los centros
+
+`data/exam-centre-locations.json` (versionado, lo genera la sesión principal con el script):
+
+```json
+{ "source": "OpenStreetMap Nominatim", "license": "ODbL 1.0, © colaboradores de OpenStreetMap",
+  "generatedAt": "2026-12-15T…Z",
+  "locations": { "<slug del centro>": { "lat": 38.99, "lon": -1.86, "osmName": "Albacete, Castilla-La Mancha, España" } } }
+```
+
+`lib/centreLocations.ts` (puro salvo `loadCentreLocations`):
+
+```ts
+export interface CentreLocation { lat: number; lon: number; osmName: string }
+/** true si el centro no tiene municipio (« ( municipio sin especificar) »): no va al mapa. */
+export function isUnlocatedCentre(centreName: string): boolean;
+/** Lee data/exam-centre-locations.json desde process.cwd(). Error claro si falta o está mal formado. */
+export function loadCentreLocations(): ReadonlyMap<string, CentreLocation>;
+/** Caja de España con Canarias, Ceuta y Melilla: lat 27–44, lon −18,5–4,6. */
+export function isInsideSpain(lat: number, lon: number): boolean;
+```
+
+`scripts/geocode-centres.ts` (red solo aquí; `npm run geocode-centres`):
+
+- Para cada centro de `examCentres()` que no sea « sin especificar », busca en Nominatim (`https://nominatim.openstreetmap.org/search`) con `format=jsonv2`, `countrycodes=es`, `limit=1`, `addressdetails=1` y consulta estructurada `city=<municipio>`, `county=<provincia legible>`; si no hay resultado, reintenta con `q=<municipio>, <provincia>, España`. Para nombres bilingües « Alcoy/Alcoi » prueba las dos formas.
+- Cumple la política de uso de Nominatim: **una petición por segundo como máximo** (espera entre peticiones), cabecera `User-Agent: ododex-autoescuelas/1.0 (+https://ododex.com/es/autoescuelas)`, sin paralelismo.
+- `config/centre-location-overrides.json` (versionado, puede estar vacío `{}`): `{ "<slug>": { "lat", "lon", "osmName" } }` manda sobre Nominatim y el script no consulta esos centros.
+- Comprueba cada resultado: dentro de España (`isInsideSpain`) y la provincia de `address` (campos `province` o `state` o `county`) coincide con la del centro tras normalizar (sin acentos, minúsculas, cualquiera de las formas « A/B »). Los que no cuadran o no se encuentran **no se escriben**: se listan al final con su slug para añadirlos a overrides. Sale con código 1 si falta alguno.
+- Conserva las ubicaciones ya presentes en el fichero (no las vuelve a pedir) salvo con `--todo`. Escribe con `lib/atomic-write.ts`.
+- Las funciones puras del script (`buildStructuredQuery`, `buildFreeQuery`, `provinceMatches(address, province)`, `nameVariants("Alcoy/Alcoi")`) se exportan desde `lib/geocodeCentres.ts` y se prueban.
+
+### 6.3 Módulo M2 — datos del mapa
+
+`lib/mapData.ts` (puro):
+
+```ts
+/** Pruebas que ofrece el selector: las de más de MAP_MIN_NATIONAL_EXAMS exámenes nacionales en 12 meses. */
+export const MAP_MIN_NATIONAL_EXAMS = 25_000;
+/** Autoescuelas por centro y prueba que viajan al cliente. */
+export const MAP_TOP_SCHOOLS = 5;
+export const DEFAULT_MAP_KEY: ResultKey = HEADLINE; // práctico del B
+
+export interface MapOption { id: string; label: string; key: ResultKey; nationalRate: number; nationalExams: number }
+// id estable y legible para la URL: « b-practico », « b-teorico », « a2-destreza »… (slugify de licencia + tipo corto)
+export interface MapSchool { name: string; href: string | null; rate: number; exams: number } // href solo si hasPage
+export interface MapCentreStat { rate: number | null; exams: number; top: MapSchool[] } // rate null si exams < MIN_EXAMS_FOR_RATE
+export interface MapCentre {
+  slug: string; name: string; province: string; provinceSlug: string; href: string; // href = página del centro
+  lat: number; lon: number;
+  stats: Record<string /* MapOption.id */, MapCentreStat>; // solo las opciones con algún examen en el centro
+}
+export interface MapProvince { slug: string; name: string; rates: Record<string, number | null> }
+export interface MapData { period: ExamsPeriod; generatedAt: string; options: MapOption[]; centres: MapCentre[]; provinces: MapProvince[] }
+
+export function mapOptions(national: ResultEntry[]): MapOption[];   // ordenadas: B práctico primero, luego por exámenes desc.
+export function buildMapData(model: SchoolsModel, dataset: ExamsDataset, locations: ReadonlyMap<string, CentreLocation>): MapData;
+// Lanza Error con la lista de slugs si algún centro localizable (no « sin especificar ») no tiene ubicación.
+
+/** Clase de color frente a la media nacional, en puntos porcentuales: ≤ −10, (−10,−3], (−3,3), [3,10), ≥ 10. */
+export type RateClass = 'much-lower' | 'lower' | 'similar' | 'higher' | 'much-higher' | 'few-exams';
+export function rateClass(rate: number | null, nationalRate: number): RateClass;
+/** Radio del círculo en px: raíz cuadrada de los exámenes, entre 7 y 22. */
+export function markerRadius(exams: number, maxExams: number): number;
+/** Distancia en km (haversine) y los n centros más cercanos a un punto, del más cercano al más lejano. */
+export function distanceKm(aLat: number, aLon: number, bLat: number, bLon: number): number;
+export function nearestCentres(centres: readonly MapCentre[], lat: number, lon: number, n: number): { centre: MapCentre; km: number }[];
+```
+
+Las nombres de autoescuela, centro y provincia ya van legibles (`displayName`, `centreLabel`, `provinceLabel`). Porcentajes como proporción 0–1 (se formatean en el cliente con `formatPercent`).
+
+Entrega al cliente: route handler `app/mapa/datos.json/route.ts` con `export const dynamic = 'force-static'` y `GET` que devuelve `Response.json(buildMapData(...))`. La exportación estática lo escribe como `out/mapa/datos.json`: siempre coincide con los datos de las páginas, sin paso manual. (Si la exportación no lo genera, se escribe desde `scripts/build-search-index.ts` a `public/mapa-datos.json`; lo decide la sesión principal al compilar.)
+
+### 6.4 Módulo M3 — página y componentes
+
+Ruta `/mapa` (`app/mapa/page.tsx`, servidor) con, en este orden:
+
+1. Breadcrumbs (Inicio › Mapa), h1 « Mapa de aprobados por centro de examen de la DGT », una frase: qué muestra, periodo, fuente.
+2. `<ExamMap>` (cliente).
+3. Lista « Centros de examen ordenados por aprobados » para la prueba elegida (`<CentreRanking>`): renderizada en el servidor para la prueba por defecto (sin JS se ve y se indexa) y actualizada en el cliente al cambiar de prueba. Cada fila: posición, centro (enlace a su página), provincia, porcentaje, nº de exámenes; los de pocos exámenes al final con « pocos exámenes ». Por defecto 20 filas y botón « Ver los N centros ».
+4. `DataNotice` y un `AdSlot` **después** de la lista (nunca entre el mapa y sus controles).
+
+`components/ExamMap.tsx` (`'use client'`):
+
+- Carga `datos.json` (ruta con `BASE_PATH`) y `leaflet` con `import()` **cuando el mapa entra en pantalla** (IntersectionObserver), para no penalizar la carga en móvil. Mientras: caja con la altura final y « Cargando mapa… » (sin salto de diseño). Si falla: mensaje y enlace a la lista.
+- Mapa: alto `min(65svh, 560px)` en móvil, 600 px en escritorio, ancho completo, bordes redondeados como las tarjetas. Centro inicial España peninsular (40,2, −3,7), zoom ajustado a la península; `minZoom 5`, `maxZoom 13`. Teselas `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, atribución « © OpenStreetMap » con enlace a https://www.openstreetmap.org/copyright. En tema oscuro, filtro CSS sobre el panel de teselas (como en zbe-map: invertir y rotar tono), no sobre los marcadores. `scrollWheelZoom` desactivado hasta hacer clic en el mapa (no atrapar el scroll de la página); en móvil, arrastre con dos dedos no es necesario: Leaflet con `tap` estándar.
+- Marcadores: `L.circleMarker` sobre renderer `L.canvas({ tolerance: 10 })` (diana táctil amplia, rápido con 157 puntos). Radio `markerRadius`, relleno por `rateClass` con borde blanco 1,5 px; los « pocos exámenes » huecos en gris. Colores (divergente apto para daltonismo, igual en los dos temas): much-lower `#b2182b`, lower `#ef8a62`, similar `#bdbdbd`, higher `#67a9cf`, much-higher `#2166ac`, few-exams borde `#737373` sin relleno. Los centros grandes se dibujan debajo de los pequeños (orden por radio desc.).
+- Controles encima del mapa, en una fila que en móvil ocupa todo el ancho y se parte en dos líneas:
+  - `<select>` « Prueba » con `options` (etiqueta « Práctico · B », « Teórico · B », « Destreza · A2 »…), alto táctil ≥ 44 px.
+  - Botón « Cerca de mí » (geolocalización del navegador; la posición no sale del dispositivo, decirlo en `title`): centra en el usuario, pone un punto azul y selecciona el centro más cercano; muestra los 3 más cercanos con distancia en la ficha. Si se deniega o falla: aviso breve en línea, sin `alert`.
+  - Botones « Península » y « Canarias » (encajan el mapa en cada zona; Baleares, Ceuta y Melilla caben en la vista de Península).
+- Leyenda bajo el mapa (no superpuesta, para no tapar en móvil): los cinco colores con su texto (« 10 puntos o más por debajo de la media » … « por encima »), « Media nacional: 47,3 % » de la prueba elegida, « Tamaño: nº de exámenes », « Ubicación aproximada: municipio del centro ».
+- Al tocar un centro: se resalta (borde negro 3 px) y se rellena la **ficha** `<CentreCard>` debajo de la leyenda (no un popup de Leaflet: en móvil tapa el mapa). En móvil la página se desplaza suavemente hasta la ficha solo si no está visible. Ficha: nombre y provincia, porcentaje grande coloreado, « N exámenes », comparación « X puntos sobre/bajo la media nacional » y « media de la provincia: Y % », lista de hasta 5 autoescuelas con más aprobados en ese centro (nombre enlazado si tiene página, porcentaje y exámenes), enlace « Ver todas las autoescuelas de este centro » a la página del centro. Sin selección: texto « Toca un centro del mapa para ver sus datos ».
+- Estado en la URL con `history.replaceState`: `?prueba=<id>&centro=<slug>`; al cargar se leen y se aplican (centro seleccionado y centrado con zoom 10). También `?provincia=<slug>`: encaja el mapa en los centros de esa provincia.
+- Accesibilidad: el mapa lleva `role="region"` y `aria-label`; todo lo que se puede hacer en el mapa se puede hacer con la lista (enlaces) y el selector; los marcadores llevan tooltip en escritorio con nombre y porcentaje (en móvil no: se usa la ficha).
+- Cero dependencias nuevas salvo `leaflet` `1.9.4` y `@types/leaflet` `1.9.22` (exactas, como zbe-map). `leaflet/dist/leaflet.css` importado en el componente; las reglas propias en `app/globals.css` dentro de `@layer base` (ver comentario de zbe-map en su globals.css sobre la altura de 2 px).
+
+Enlaces de entrada:
+
+- Portada: tarjeta destacada antes del listado de provincias: « Mapa: ¿dónde se aprueba más? » con enlace a `/mapa`.
+- Página de provincia: enlace « Ver los centros de <provincia> en el mapa » a `/mapa?provincia=<slug>`.
+- Página de centro (solo si tiene ubicación): enlace « Ver en el mapa » a `/mapa?centro=<slug>`.
+- Todos con `InternalLink` (`<a href>`), nunca `next/link`.
+
+SEO: título « Mapa de aprobados por centro de examen DGT | Ododex » (≤ 65), descripción única de 120–160 caracteres con el periodo; `listSitePages` incluye la página (nuevo `PageKind` `'map'`) y entra en `sitemap.ts`; `BreadcrumbList` JSON-LD. Las pruebas de títulos y descripciones únicos siguen pasando.
+
+### 6.5 Orden y criterios de aceptación
+
+Orden: M1 + M2 (un implementador) → la sesión principal ejecuta `npm run geocode-centres` y versiona el JSON → M3 (otro implementador) → la sesión principal compila desde ododex-sitio y lo ve en pantalla en 375 px y escritorio, claro y oscuro.
+
+- M1: `isUnlocatedCentre` con los nombres reales; `isInsideSpain` (Madrid, Tenerife, Melilla dentro; París, Lisboa no… Lisboa está en la caja: usar Rabat y París fuera); `provinceMatches` con « Alicante/Alacant » frente a `province: "Alacant / Alicante"`, « Coruña, A » frente a « A Coruña », « Balears (Illes) » frente a « Illes Balears », « Araba/Álava » frente a « Álava »; `nameVariants`; consultas construidas. Sin red.
+- M2: `mapOptions` sobre el `national` real (B práctico primero, ninguna por debajo del umbral); `rateClass` en los bordes exactos (−10, −3, 3, 10) y `null`; `markerRadius` en los extremos; `distanceKm` Madrid–Barcelona ≈ 505 km ±5; `nearestCentres` orden; `buildMapData` con un modelo sintético (centro sin ubicación → Error con su slug; centro « sin especificar » excluido; `href` null para autoescuela sin página; turno libre fuera de `top`; `top` ordenado y limitado a `MAP_TOP_SCHOOLS` y solo con ≥ `MIN_EXAMS_FOR_RATE`).
+- M3: `renderToStaticMarkup` de la página `/mapa` contiene h1, la lista con la prueba por defecto y enlaces a centros; el título y la descripción cumplen los límites; la portada, una provincia y un centro contienen sus enlaces al mapa. `npm test` y `npx tsc --noEmit -p .` verdes.
