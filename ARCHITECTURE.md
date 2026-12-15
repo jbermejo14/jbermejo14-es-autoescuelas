@@ -251,3 +251,24 @@ Orden: M1 + M2 (un implementador) → la sesión principal ejecuta `npm run geoc
 - M1: `isUnlocatedCentre` con los nombres reales; `isInsideSpain` (Madrid, Tenerife, Melilla dentro; París y Roma fuera (es una caja: Portugal y el norte de Marruecos caen dentro, por eso además se comprueba la provincia)); `provinceMatches` con « Alicante/Alacant » frente a `province: "Alacant / Alicante"`, « Coruña, A » frente a « A Coruña », « Balears (Illes) » frente a « Illes Balears », « Araba/Álava » frente a « Álava »; `nameVariants`; consultas construidas. Sin red.
 - M2: `mapOptions` sobre el `national` real (B práctico primero, ninguna por debajo del umbral); `rateClass` en los bordes exactos (−10, −3, 3, 10) y `null`; `markerRadius` en los extremos; `distanceKm` Madrid–Barcelona ≈ 505 km ±5; `nearestCentres` orden; `buildMapData` con un modelo sintético (centro sin ubicación → Error con su slug; centro « sin especificar » excluido; `href` null para autoescuela sin página; turno libre fuera de `top`; `top` ordenado y limitado a `MAP_TOP_SCHOOLS` y solo con ≥ `MIN_EXAMS_FOR_RATE`).
 - M3: `renderToStaticMarkup` de la página `/mapa` contiene h1, la lista con la prueba por defecto y enlaces a centros; el título y la descripción cumplen los límites; la portada, una provincia y un centro contienen sus enlaces al mapa. `npm test` y `npx tsc --noEmit -p .` verdes.
+
+### 6.6 Cambios tras verlo en pantalla (15/12/2026)
+
+**Centros « sin municipio ».** La DGT anota el 12,5 % de los prácticos del B en centros « ( municipio sin especificar) » (Valencia 38 000, Barcelona 20 500, Granada 16 000, Valladolid 10 000…). En Tenerife son **todos**: « Santa Cruz de Tenerife TENERIFE ( municipio sin especificar) », 18 000; el centro « Santa Cruz de Tenerife » tiene 0. Reglas:
+
+- Un centro « sin especificar » va al mapa **si tiene ubicación en `config/centre-location-overrides.json`**. Hoy solo el de la isla de Tenerife, situado en Santa Cruz de Tenerife con `osmName` « Isla de Tenerife (ubicación aproximada: Santa Cruz de Tenerife) ». `scripts/geocode-centres.ts` copia al fichero de ubicaciones las entradas de overrides también para centros « sin especificar». `buildMapData` sigue exigiendo ubicación solo a los centros con municipio.
+- Los demás « sin especificar » no van al mapa pero **sí a la lista** (`MapData.unlocated: MapCentre sin lat/lon`, o un campo `located: boolean`; decide el implementador y documéntalo en §6.3), con la etiqueta « sin ubicación en el mapa ».
+- Bajo el mapa, una línea: « El X % de los exámenes de esta prueba es de centros que la DGT publica sin municipio: no salen en el mapa, pero sí en la lista. » (X calculado para la prueba elegida, en `lib/mapView.ts`).
+- Un centro sin ningún examen de la prueba elegida no se dibuja, y si está seleccionado la ficha dice « Este centro no tiene exámenes de esta prueba » (sin cifras).
+
+**Móvil.**
+
+- Radio según el zoom: factor 0,55 a zoom ≤ 5, 0,75 a zoom 6, 1 desde zoom 7 (constantes con nombre en `lib/mapView.ts`, prueba incluida); se recalcula en `zoomend`. `zoomSnap: 0.25` para que `fitBounds` llene el ancho de la península.
+- Orden bajo los controles: mapa → **ficha** → leyenda → lista. La ficha va pegada al mapa; el desplazamiento automático a la ficha solo si su parte superior queda fuera de la pantalla, y nunca de forma que el mapa salga entero de la vista (`scrollIntoView({ block: 'nearest' })`).
+- Leyenda compacta: una fila de 5 muestras de color con « Menos aprobados que la media » a la izquierda y « Más » a la derecha, y debajo en una línea « Media nacional », « Gris: cerca de la media (±3 puntos) · Hueco: pocos exámenes · Tamaño: nº de exámenes · Punto: municipio del centro ».
+- Controles: fila 1 el selector; fila 2 « Cerca de mí » (botón principal, color de acento) y un grupo segmentado « Península | Canarias ».
+- Los enlaces de la ficha con el estilo de enlace del sitio (color de acento y subrayado), y « Ver todas las autoescuelas de este centro » como botón secundario.
+- Si el nombre del centro coincide con el de la provincia, no repetir la provincia debajo.
+- El orden al final de la página: lista → `DataNotice` → `AdSlot`.
+
+**Revisión (hallazgos aceptados).** `rateClass`, `markerRadius`, `distanceKm`, `nearestCentres` y sus constantes viven solo en `lib/mapView.ts` (cliente) y `lib/mapData.ts` los reexporta; « Cerca de mí » muestra « Buscando tu ubicación… » y deshabilita el botón; el aviso es un `role="status"` siempre montado; si el centro más cercano está a más de 300 km, aviso « Tu ubicación está lejos de los centros de examen » sin zoom; el punto del usuario siempre encima; cambiar la selección solo reestiliza dos marcadores; constantes para el punto del usuario; `loadCentreLocations` con caché de módulo; `ExamMap` dividido (escena Leaflet en `lib/mapScene.ts`, geolocalización en un hook) para que ningún fichero pase de ~200 líneas.
