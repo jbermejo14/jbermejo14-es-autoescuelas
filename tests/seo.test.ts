@@ -13,16 +13,18 @@ import { SITE_NAME } from '../lib/site';
 
 const SEO_LEGAL_PAGES = 3;
 const SEO_SAMPLE_SCHOOL = '/autoescuela/z-0252-manlia';
+// Portada, rankings y mapa.
+const SEO_FIXED_DATA_PAGES = 3;
 
 const pages = listSitePages();
 
-test('lista de rutas: portada, provincias, centros, autoescuelas con página y legales', () => {
-  const expected = 1 + provinces().length + examCentres().length + schoolsWithPage().length + SEO_LEGAL_PAGES;
+test('lista de rutas: portada, rankings, mapa, provincias, centros, autoescuelas con página y legales', () => {
+  const expected = SEO_FIXED_DATA_PAGES + provinces().length + examCentres().length + schoolsWithPage().length + SEO_LEGAL_PAGES;
   assert.equal(pages.length, expected);
   const paths = pages.map((page) => page.meta.path);
   assert.equal(new Set(paths).size, paths.length, 'rutas repetidas');
   assert.ok(paths.every((path) => path.startsWith('/')));
-  for (const path of ['/', '/provincia/zaragoza', SEO_SAMPLE_SCHOOL, '/aviso-legal', '/privacidad', '/cookies']) {
+  for (const path of ['/', '/rankings', '/mapa', '/provincia/zaragoza', SEO_SAMPLE_SCHOOL, '/aviso-legal', '/privacidad', '/cookies']) {
     assert.ok(paths.includes(path), `falta ${path}`);
   }
 });

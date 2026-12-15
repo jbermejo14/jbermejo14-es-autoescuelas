@@ -3,7 +3,7 @@
 import type { ExamsPeriod, ResultEntry } from './aggregate';
 import { formatExams, formatPercentPlain, formatPeriod } from './format';
 import { centreLabel, centreWithProvince, provinceLabel, schoolHeading } from './labels';
-import { HOME_PATH, RANKINGS_PATH, examCentrePath, provincePath, schoolPath } from './routes';
+import { HOME_PATH, MAP_PATH, RANKINGS_PATH, examCentrePath, provincePath, schoolPath } from './routes';
 import { HEADLINE, examCentres, schoolsWithPage } from './schools';
 import type { ExamCentre, Province, School } from './schools';
 import { summarizeResult } from './results';
@@ -207,5 +207,17 @@ export function schoolSeo(school: School, period: ExamsPeriod): PageMeta {
       `Resultados de exámenes de ${school.displayName} (${school.code})${place}: ${detail}. Datos de la DGT.`,
     ]),
     path: schoolPath(school.slug),
+  };
+}
+
+export function mapSeo(period: ExamsPeriod): PageMeta {
+  const months = formatPeriod(period);
+  return {
+    title: 'Mapa de aprobados por centro de examen DGT',
+    description: seoFitDescription([
+      `Mapa de España con el porcentaje de aprobados en cada centro de examen de la DGT, por prueba y permiso. Datos oficiales: ${months}.`,
+      'Mapa de España con el porcentaje de aprobados en cada centro de examen de la DGT, por prueba y permiso. Datos oficiales de la DGT.',
+    ]),
+    path: MAP_PATH,
   };
 }

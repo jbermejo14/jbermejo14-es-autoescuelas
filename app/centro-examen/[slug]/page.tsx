@@ -4,11 +4,13 @@ import { notFound } from 'next/navigation';
 import { AdSlot } from '@/components/AdSlot';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { DataNotice } from '@/components/DataNotice';
+import { InternalLink } from '@/components/InternalLink';
 import { HeadlineCards } from '@/components/HeadlineCards';
 import { RankingTable } from '@/components/RankingTable';
+import { loadCentreLocations } from '@/lib/centreLocations';
 import { centreWithProvince, provinceLabel } from '@/lib/labels';
 import { toMetadata } from '@/lib/pageMetadata';
-import { examCentrePath, HOME_PATH, provincePath } from '@/lib/routes';
+import { examCentrePath, HOME_PATH, mapCentrePath, provincePath } from '@/lib/routes';
 import {
   examCentres,
   HEADLINE,
@@ -59,6 +61,11 @@ export default async function ExamCentrePage({ params }: Props) {
         <p className="text-muted max-w-3xl">
           Porcentaje de aprobados en los exámenes realizados en este centro y clasificación de las autoescuelas que examinan allí por su resultado en el práctico del permiso B.
         </p>
+        {loadCentreLocations().has(centre.slug) && (
+          <p className="mt-3">
+            <InternalLink href={mapCentrePath(centre.slug)}>Ver en el mapa</InternalLink>
+          </p>
+        )}
       </div>
       <HeadlineCards
         results={centre.results}

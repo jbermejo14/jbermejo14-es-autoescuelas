@@ -12,7 +12,7 @@ import { RankingTable } from '@/components/RankingTable';
 import { centreLabel, provinceLabel } from '@/lib/labels';
 import { toMetadata } from '@/lib/pageMetadata';
 import { mergeResults } from '@/lib/results';
-import { examCentrePath, HOME_PATH, provincePath } from '@/lib/routes';
+import { examCentrePath, HOME_PATH, mapProvincePath, provincePath } from '@/lib/routes';
 import { HEADLINE, loadDataset, MIN_EXAMS_FOR_RATE, provinces, rankSchools } from '@/lib/schools';
 import { provinceSeo } from '@/lib/seo';
 import { centresOfProvince, provinceBySlug } from '@/lib/siteData';
@@ -91,6 +91,9 @@ export default async function ProvincePage({ params }: Props) {
             ))}
           </ul>
         </nav>
+        <p className="mt-3">
+          <InternalLink href={mapProvincePath(province.slug)}>Ver los centros de {name} en el mapa</InternalLink>
+        </p>
       </section>
       <DataNotice />
       <NetworkLinks pageKey={provinceNetworkKey(province.slug)} />

@@ -27,6 +27,8 @@ import type { School } from '../lib/schools';
 import { DGT_LISTING_URL, unrankedNotice } from '../lib/texts';
 
 const PAGES_SCHOOL_SLUG = 'z-0252-manlia';
+// Portada, rankings y mapa.
+const PAGES_FIXED_DATA_PAGES = 3;
 const PAGES_PROVINCE_SLUG = 'zaragoza';
 const PAGES_FORBIDDEN = /mejor autoescuela/i;
 const PAGES_SOURCE_DIRECTORIES = ['app', 'components'];
@@ -94,7 +96,8 @@ test('portada: h1, buscador, medias nacionales, 52 provincias, FAQ y migas', () 
   assert.ok(html.includes('type="search"'));
   assert.ok(html.includes('Práctico del B'));
   assert.ok(html.includes(pagesNationalHeadlineText()), 'media nacional del práctico del B');
-  assert.equal(pagesCount(html, /href="\/provincia\//g), provinces().length);
+  // La vista previa de rankings repite algunas provincias: se cuentan las distintas.
+  assert.equal(new Set(html.match(/href="\/provincia\/[^"]+"/g)).size, provinces().length);
   assert.ok(html.includes('<ol'), 'las migas son una lista ordenada');
   assert.ok(html.includes('"@type":"FAQPage"'));
   assert.ok(html.includes('"@type":"BreadcrumbList"'));
@@ -209,7 +212,7 @@ test('avisos de autoescuelas sin clasificar: singular y plural', () => {
 test('mapa del sitio: todas las páginas de datos y ninguna legal', () => {
   const entries = sitemap();
   const urls = entries.map((entry) => entry.url);
-  const expected = 1 + provinces().length + examCentres().length + schoolsWithPage().length;
+  const expected = PAGES_FIXED_DATA_PAGES + provinces().length + examCentres().length + schoolsWithPage().length;
   assert.equal(entries.length, expected);
   assert.equal(new Set(urls).size, urls.length);
   assert.ok(urls.every((url) => !/aviso-legal|privacidad|cookies/.test(url)));

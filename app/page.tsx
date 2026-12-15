@@ -13,7 +13,7 @@ import { formatPeriod } from '@/lib/format';
 import { HOME_FAQ } from '@/lib/homeContent';
 import { provinceLabel } from '@/lib/labels';
 import { faqJsonLd, toMetadata } from '@/lib/pageMetadata';
-import { HOME_PATH, provincePath } from '@/lib/routes';
+import { HOME_PATH, MAP_PATH, provincePath } from '@/lib/routes';
 import { loadDataset } from '@/lib/schools';
 import { homeSeo } from '@/lib/seo';
 import { absoluteUrl } from '@/lib/site';
@@ -60,6 +60,17 @@ export default function HomePage() {
       />
       <ProvinceRankingsPreview rows={provinceRankings()} limit={5} showAllLink />
       <AdSlot />
+      <section aria-labelledby="map-teaser-title" className="card">
+        <h2 id="map-teaser-title" className="card-title mb-2">
+          Mapa: ¿dónde se aprueba más?
+        </h2>
+        <p className="text-muted mb-3">
+          Todos los centros de examen de la DGT en un mapa, coloreados por su porcentaje de aprobados.
+        </p>
+        <InternalLink href={MAP_PATH} className="btn btn-secondary">
+          Ver el mapa de aprobados
+        </InternalLink>
+      </section>
       <section aria-labelledby="provinces-title">
         <h2 id="provinces-title" className="text-xl font-bold mb-3">
           Autoescuelas por provincia
