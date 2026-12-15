@@ -272,3 +272,21 @@ Orden: M1 + M2 (un implementador) → la sesión principal ejecuta `npm run geoc
 - El orden al final de la página: lista → `DataNotice` → `AdSlot`.
 
 **Revisión (hallazgos aceptados).** `rateClass`, `markerRadius`, `distanceKm`, `nearestCentres` y sus constantes viven solo en `lib/mapView.ts` (cliente) y `lib/mapData.ts` los reexporta; « Cerca de mí » muestra « Buscando tu ubicación… » y deshabilita el botón; el aviso es un `role="status"` siempre montado; si el centro más cercano está a más de 300 km, aviso « Tu ubicación está lejos de los centros de examen » sin zoom; el punto del usuario siempre encima; cambiar la selección solo reestiliza dos marcadores; constantes para el punto del usuario; `loadCentreLocations` con caché de módulo; `ExamMap` dividido (escena Leaflet en `lib/mapScene.ts`, geolocalización en un hook) para que ningún fichero pase de ~200 líneas.
+
+### 6.7 Revisión en móvil tras publicar (15/12/2026)
+
+**Toque en el mapa.** A zoom de país, al tocar el centro del círculo de Madrid (el más grande) se seleccionaba Guadalajara: el renderer canvas da el clic al marcador **dibujado encima** cuyo radio + tolerancia (10 px) contiene el punto, y los pequeños van encima de los grandes. Regla nueva: los marcadores no gestionan el clic; un único manejador `click` del mapa elige, entre los centros dibujados, el de **menor distancia en píxeles** desde el punto tocado a su centro, siempre que esa distancia sea ≤ su radio actual + `MAP_TAP_TOLERANCE_PX` (10). Si el punto cae dentro del radio real de alguno, gana el más cercano de esos. Función pura `pickCentreAt(point, candidates: { slug, x, y, radius }[], tolerance): string | null` en `lib/mapView.ts` con pruebas (Madrid frente a Guadalajara con las cifras reales: tocar el centro de Madrid devuelve Madrid; tocar a 2 px del centro de Guadalajara devuelve Guadalajara; fuera de todo, null). El tooltip de escritorio sigue en los marcadores.
+
+**Alto del mapa en móvil.** A 375 px la península llena el ancho y sobra la mitad del alto (Francia y Marruecos). En pantallas < 640 px el alto pasa a `min(58svh, 440px)`; en escritorio no cambia.
+
+## 7. Tablas en móvil (15/12/2026)
+
+A 375 px todas las tablas se salen de su tarjeta (hueco útil 301 px) y en las clasificaciones **el porcentaje queda oculto** a la derecha: provincia y centro 563 px, rankings 513, lista del mapa 399, tablas de autoescuela 336–417. Regla: **a 360 px de ancho de pantalla ninguna tabla necesita desplazamiento lateral** y el porcentaje de aprobados se ve siempre. Solo CSS y marcado; los datos y el escritorio (≥ 640 px) no cambian.
+
+- Tarjetas: en < 640 px el relleno de `.card` que contiene una tabla baja a 0,75 rem y las celdas a `0.5rem 0.5rem`.
+- Clasificaciones (provincia, centro, rankings por provincia y lista del mapa): en < 640 px se ocultan las columnas secundarias (« Exámenes », « A la primera », « Teórico del B » en rankings) y su dato pasa a una **segunda línea pequeña bajo el nombre** (« 1.234 exámenes · 52 % a la primera »), que en escritorio está oculta. La columna del porcentaje va a la derecha, alineada a la derecha y en negrita. « Pos. » se estrecha (« # » en móvil, con `aria-label` « Posición »). Ordenar (el selector que ya existe) sigue funcionando.
+- Tablas de la página de autoescuela (5 columnas): en < 640 px se oculta « Aprobados » (el número de aprobados; el porcentaje y los exámenes siguen) y las cabeceras largas usan una versión corta (« % » en vez de « Porcentaje de aprobados », « 1.ª » en vez de « A la primera ») con el texto completo en `abbr title` o `aria-label`. Las de comparación (provincia y centros) igual: cabeceras cortas en móvil.
+- Los textos de `<caption>` y de la tarjeta se ajustan al ancho (no deben cortarse).
+- Ocultar columnas con una clase utilitaria (`.col-secondary { display: none }` bajo 640 px) aplicada a `th` y `td`; no duplicar tablas.
+
+Criterio de aceptación: la sesión principal comprueba en el navegador a 360 y 375 px, en `/provincia/madrid`, `/centro-examen/madrid-madrid`, `/rankings`, `/autoescuela/z-0252-manlia` y `/mapa`, que `table.scrollWidth <= table.parentElement.clientWidth` y que se ve el porcentaje; y a 1024 px que las tablas son como antes. `npm test` y `tsc` verdes; las pruebas de render existentes siguen pasando (ajustar solo textos de cabecera si cambian).
