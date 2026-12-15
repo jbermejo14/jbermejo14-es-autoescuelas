@@ -113,7 +113,7 @@ export default async function SchoolPage({ params }: Props) {
         </section>
       )}
       <DataNotice />
-      {school.province !== null && <NetworkLinks pageKey={provinceNetworkKey(school.province)} />}
+      {school.province !== null && <NetworkLinks pageKey={provinceNetworkKey(provinceSlug(school.province))} />}
     </main>
   );
 }
