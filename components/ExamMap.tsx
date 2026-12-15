@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
-import { CENTRE_CARD_ID, CentreCard } from '@/components/CentreCard';
+import { CentreCard } from '@/components/CentreCard';
 import { CentreRanking } from '@/components/CentreRanking';
 import { MapControls } from '@/components/MapControls';
 import { MapLegend } from '@/components/MapLegend';
@@ -19,7 +19,8 @@ const MAP_DATA_URL = assetPath(MAP_DATA_PATH);
 const MAP_REGION_LABEL =
   'Mapa de los centros de examen de la DGT coloreados por su porcentaje de aprobados. La lista de centros que hay debajo ofrece los mismos datos en texto.';
 const LAZY_ROOT_MARGIN = '200px';
-const DESKTOP_QUERY = '(min-width: 768px)';
+// Con « reducir movimiento » activado en el sistema, el desplazamiento al mapa es instantáneo.
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -89,15 +90,14 @@ function writeUrl(optionId: string | null, centreSlug: string | null): void {
 }
 
 /**
- * Desplaza la página hasta la ficha solo en móvil y solo si su parte superior queda fuera de la pantalla.
- * Con `block: 'nearest'` el movimiento es el mínimo: el mapa, que está justo encima, no sale entero de la vista.
+ * Lleva el borde superior del mapa al borde superior de la pantalla (donde empieza la barra de navegación fija).
+ * Así, en móvil, el mapa y el porcentaje de la ficha, que va justo debajo, se ven a la vez.
  */
-function scrollCardIntoView(): void {
-  if (window.matchMedia(DESKTOP_QUERY).matches) return;
-  const card = document.getElementById(CENTRE_CARD_ID);
-  if (card === null) return;
-  const { top } = card.getBoundingClientRect();
-  if (top < 0 || top >= window.innerHeight) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+function scrollMapToTop(frame: HTMLElement | null): void {
+  if (frame === null) return;
+  const top = frame.getBoundingClientRect().top + window.scrollY;
+  const behavior = window.matchMedia(REDUCED_MOTION_QUERY).matches ? 'auto' : 'smooth';
+  window.scrollTo({ top, behavior });
 }
 
 export interface ExamMapProps {
@@ -112,6 +112,7 @@ export interface ExamMapProps {
 export function ExamMap({ defaultRanking }: ExamMapProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<MapScene | null>(null);
   const scrollPendingRef = useRef(false);
   const userActionRef = useRef(false);
@@ -169,7 +170,7 @@ export function ExamMap({ defaultRanking }: ExamMapProps) {
     if (sceneRef.current !== null) setSelection(sceneRef.current, selectedSlug);
     if (selectedSlug === null || !scrollPendingRef.current) return;
     scrollPendingRef.current = false;
-    scrollCardIntoView();
+    scrollMapToTop(frameRef.current);
   }, [data, selectedSlug]);
 
   // La URL solo cambia tras una acción del visitante: al cargar se respetan los parámetros recibidos (p. ej. ?provincia=).
@@ -202,7 +203,7 @@ export function ExamMap({ defaultRanking }: ExamMapProps) {
           notice={notice}
         />
       )}
-      <div className="map-frame" role="region" aria-label={MAP_REGION_LABEL}>
+      <div ref={frameRef} className="map-frame" role="region" aria-label={MAP_REGION_LABEL}>
         <div ref={containerRef} className="map-canvas" style={{ visibility: status === 'ready' ? 'visible' : 'hidden' }} />
         {status !== 'ready' && (
           <p className="map-frame-status text-muted" role="status">

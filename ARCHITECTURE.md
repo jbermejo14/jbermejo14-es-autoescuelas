@@ -290,3 +290,5 @@ A 375 px todas las tablas se salen de su tarjeta (hueco útil 301 px) y en las c
 - Ocultar columnas con una clase utilitaria (`.col-secondary { display: none }` bajo 640 px) aplicada a `th` y `td`; no duplicar tablas.
 
 Criterio de aceptación: la sesión principal comprueba en el navegador a 360 y 375 px, en `/provincia/madrid`, `/centro-examen/madrid-madrid`, `/rankings`, `/autoescuela/z-0252-manlia` y `/mapa`, que `table.scrollWidth <= table.parentElement.clientWidth` y que se ve el porcentaje; y a 1024 px que las tablas son como antes. `npm test` y `tsc` verdes; las pruebas de render existentes siguen pasando (ajustar solo textos de cabecera si cambian).
+
+**Desplazamiento al seleccionar (15/12/2026, a petición del titular).** Al elegir un centro (toque, « Cerca de mí ») la página se desplaza hasta que el borde superior del mapa queda en el borde superior de la pantalla (donde empieza la barra de navegación fija), en todos los anchos; así en móvil se ven a la vez el mapa y el porcentaje de la ficha. Sustituye a la regla de §6.6 de desplazar a la ficha con `block: 'nearest'`. Con `prefers-reduced-motion` el salto es instantáneo.

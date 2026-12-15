@@ -6,7 +6,7 @@ import { RATE_CLASS_COLORS, comparisonText, distanceText, rateClass } from '@/li
 import { slugify } from '@/lib/slug';
 
 /** Identificador de la ficha, para desplazar la página hasta ella. */
-export const CENTRE_CARD_ID = 'map-centre-card';
+const CENTRE_CARD_ID = 'map-centre-card';
 const EMPTY_TEXT = 'Toca un centro del mapa para ver sus datos.';
 const FEW_EXAMS_TEXT = 'Pocos exámenes: sin porcentaje';
 const NO_EXAMS_TEXT = 'Este centro no tiene exámenes de esta prueba';
