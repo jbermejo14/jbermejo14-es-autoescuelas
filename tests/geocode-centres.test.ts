@@ -41,12 +41,12 @@ test('provinceMatches con los casos del contrato', () => {
   assert.equal(provinceMatches({ province: 'Álava' }, 'Araba/Álava'), true);
 });
 
-test('provinceMatches usa province, state o county y distingue provincias', () => {
+test('provinceMatches usa los campos de provincia y distingue provincias', () => {
   assert.equal(provinceMatches({ state: 'Madrid' }, 'Madrid'), true);
   assert.equal(provinceMatches({ county: 'Cádiz' }, 'Cadiz'), true);
   assert.equal(provinceMatches({ province: 'Valencia / València' }, 'Valencia/València'), true);
   assert.equal(provinceMatches({ province: 'Murcia' }, 'Albacete'), false);
-  assert.equal(provinceMatches({ city: 'Albacete' }, 'Albacete'), false);
+  assert.equal(provinceMatches({ city: 'Albacete' }, 'Murcia'), false);
   assert.equal(provinceMatches({}, 'Albacete'), false);
 });
 
@@ -70,4 +70,13 @@ test('acceptCandidate exige España y provincia coincidente', () => {
   assert.equal(acceptCandidate(albacete, 'Murcia'), null);
   assert.equal(acceptCandidate({ ...albacete, lat: 48.86, lon: 2.35 }, 'Albacete'), null);
   assert.equal(acceptCandidate(null, 'Albacete'), null);
+});
+
+test('provinceMatches con las direcciones reales de Nominatim sin campo province', () => {
+  assert.equal(provinceMatches({ state_district: 'A Coruña', state: 'Galicia' }, 'Coruña (A)'), true);
+  assert.equal(provinceMatches({ state: 'Comunidad de Madrid' }, 'Madrid'), true);
+  assert.equal(provinceMatches({ state: 'Región de Murcia' }, 'Murcia'), true);
+  assert.equal(provinceMatches({ city: 'Ceuta' }, 'Ceuta'), true);
+  assert.equal(provinceMatches({ state: 'Comunidad de Madrid' }, 'Murcia'), false);
+  assert.equal(provinceMatches({ state_district: 'Lugo', state: 'Galicia' }, 'Coruña (A)'), false);
 });

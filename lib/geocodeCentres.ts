@@ -15,7 +15,12 @@ const COUNTRY_NAME = 'España';
 const RESPONSE_FORMAT = 'jsonv2';
 const RESULT_LIMIT = '1';
 const NAME_FORM_SEPARATOR = '/';
-const ADDRESS_PROVINCE_FIELDS = ['province', 'state', 'county'] as const;
+// state_district: Nominatim pone ahí la provincia en Galicia (« Ferrol » → « A Coruña »). city: Ceuta y Melilla
+// no tienen provincia ni comunidad en la dirección, solo la ciudad, que coincide con la « provincia » de la DGT.
+const ADDRESS_PROVINCE_FIELDS = ['province', 'state', 'state_district', 'county', 'city'] as const;
+// En las comunidades uniprovinciales la dirección no trae provincia, solo la comunidad: « Comunidad de Madrid »,
+// « Región de Murcia ». Se compara sin ese prefijo.
+const REGION_PREFIX = /^(comunidad-de|region-de|comunidad-foral-de|principado-de)-/;
 
 /** Campos de `address` (con `addressdetails=1`) que usa la comprobación de provincia. */
 export type NominatimAddress = Readonly<Record<string, string | undefined>>;
@@ -65,7 +70,7 @@ export function nameVariants(name: string): string[] {
 }
 
 function normalizedForms(name: string): string[] {
-  return nameVariants(name).map(slugify);
+  return nameVariants(name).map(slugify).flatMap((form) => [form, form.replace(REGION_PREFIX, '')]);
 }
 
 /**
