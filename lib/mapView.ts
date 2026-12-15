@@ -75,7 +75,8 @@ export const MAP_MIN_ZOOM = 5;
 export const MAP_MAX_ZOOM = 13;
 /** Zoom al abrir un centro desde la URL o desde « Cerca de mí ». */
 export const MAP_CENTRE_ZOOM = 10;
-export const MAP_CANVAS_TOLERANCE = 10;
+/** Margen en px alrededor del radio de un marcador dentro del cual un toque todavía lo elige. */
+export const MAP_TAP_TOLERANCE_PX = 10;
 
 /** Filas de la lista antes de pulsar « Ver los N centros ». */
 export const RANKING_INITIAL_ROWS = 20;
@@ -142,6 +143,36 @@ export function nearestCentres(centres: readonly MapCentre[], lat: number, lon: 
 export function markerZoomFactor(zoom: number): number {
   if (zoom <= MARKER_FAR_ZOOM_MAX) return MARKER_FAR_ZOOM_FACTOR;
   return zoom < MARKER_FULL_SIZE_ZOOM ? MARKER_MID_ZOOM_FACTOR : 1;
+}
+
+/** Marcador visto desde el toque: centro y radio actuales en píxeles del contenedor del mapa. */
+export interface TapCandidate {
+  slug: string;
+  x: number;
+  y: number;
+  radius: number;
+}
+
+function closestWithin(point: { x: number; y: number }, candidates: readonly TapCandidate[], margin: number): string | null {
+  let best: string | null = null;
+  let bestDistance = Infinity;
+  for (const candidate of candidates) {
+    const distance = Math.hypot(point.x - candidate.x, point.y - candidate.y);
+    if (distance <= candidate.radius + margin && distance < bestDistance) {
+      best = candidate.slug;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+/**
+ * Centro elegido por un toque. Si el punto cae dentro del radio real de algún marcador gana el de centro
+ * más cercano al punto (así el centro de Madrid no se lo quita Guadalajara, que se dibuja encima). Si no,
+ * gana el más cercano entre los que quedan a menos de `tolerance` px de su borde. `null` si no hay ninguno.
+ */
+export function pickCentreAt(point: { x: number; y: number }, candidates: readonly TapCandidate[], tolerance: number): string | null {
+  return closestWithin(point, candidates, 0) ?? closestWithin(point, candidates, tolerance);
 }
 
 /** Estilo de un marcador circular (opciones de `L.circleMarker`). */

@@ -2,7 +2,9 @@
 
 import React, { useState } from 'react';
 import { InternalLink } from '@/components/InternalLink';
-import { formatInteger, formatPercent } from '@/lib/format';
+import { ResponsiveHeading } from '@/components/ResponsiveHeading';
+import { RowExtraLine } from '@/components/RowExtraLine';
+import { formatExams, formatInteger, formatPercent } from '@/lib/format';
 import { RANKING_INITIAL_ROWS } from '@/lib/mapView';
 import type { RankingRow } from '@/lib/mapView';
 
@@ -31,11 +33,12 @@ function RankingBody({ rows }: { rows: RankingRow[] }) {
             <InternalLink href={row.href}>{row.name}</InternalLink>
             <span className="map-ranking-province text-muted">{row.province}</span>
             {!row.located && <span className="map-ranking-province text-muted">{UNLOCATED_TEXT}</span>}
+            <RowExtraLine text={formatExams(row.exams)} />
           </th>
-          <td className={row.rate === null ? 'text-muted' : undefined}>
+          <td className={row.rate === null ? 'col-rate text-muted' : 'col-rate'}>
             {row.rate === null ? FEW_EXAMS_TEXT : formatPercent(row.rate)}
           </td>
-          <td>{formatInteger(row.exams)}</td>
+          <td className="col-secondary">{formatInteger(row.exams)}</td>
         </tr>
       ))}
     </tbody>
@@ -62,10 +65,12 @@ export function CentreRanking({ rows, optionLabel }: CentreRankingProps) {
             </caption>
             <thead>
               <tr>
-                <th scope="col">Pos.</th>
+                <th scope="col">
+                  <ResponsiveHeading long="Pos." short="#" fullText="Posición" />
+                </th>
                 <th scope="col">Centro</th>
-                <th scope="col">Aprobados</th>
-                <th scope="col">Exámenes</th>
+                <th scope="col" className="col-rate">Aprobados</th>
+                <th scope="col" className="col-secondary">Exámenes</th>
               </tr>
             </thead>
             <RankingBody rows={visibleRows} />

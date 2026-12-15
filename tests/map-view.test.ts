@@ -18,8 +18,10 @@ import {
   markerRadius,
   markerStyle,
   markerZoomFactor,
+  MAP_TAP_TOLERANCE_PX,
   nearestCentres,
   parseMapSearch,
+  pickCentreAt,
   rankingRows,
   rateClass,
   tooltipText,
@@ -154,4 +156,26 @@ test('unlocatedExamsShare: proporción de exámenes fuera del mapa para la prueb
 
 test('unlocatedNoticeText formatea el porcentaje', () => {
   assert.match(unlocatedNoticeText(0.125), /^El 12,5\s%.*sin municipio.*no salen en el mapa, pero sí en la lista\.$/);
+});
+
+// A zoom de país: Madrid (22 px × 0,55) y Guadalajara (7 px × 0,55) a unos 9 px, dibujada encima.
+const TAP_MADRID = { slug: 'madrid', x: 200, y: 200, radius: MARKER_MAX_RADIUS * MARKER_FAR_ZOOM_FACTOR };
+const TAP_GUADALAJARA = { slug: 'guadalajara', x: 208, y: 196, radius: MARKER_MIN_RADIUS * MARKER_FAR_ZOOM_FACTOR };
+
+test('pickCentreAt: tocar el centro de Madrid devuelve Madrid y no Guadalajara', () => {
+  assert.equal(pickCentreAt({ x: 200, y: 200 }, [TAP_MADRID, TAP_GUADALAJARA], MAP_TAP_TOLERANCE_PX), 'madrid');
+});
+
+test('pickCentreAt: tocar a 2 px del centro de Guadalajara devuelve Guadalajara', () => {
+  assert.equal(pickCentreAt({ x: 210, y: 196 }, [TAP_MADRID, TAP_GUADALAJARA], MAP_TAP_TOLERANCE_PX), 'guadalajara');
+});
+
+test('pickCentreAt: sin ningún marcador a tiro devuelve null', () => {
+  assert.equal(pickCentreAt({ x: 400, y: 400 }, [TAP_MADRID, TAP_GUADALAJARA], MAP_TAP_TOLERANCE_PX), null);
+});
+
+test('pickCentreAt: fuera del radio pero dentro de la tolerancia elige el más cercano', () => {
+  const justOutside = { x: 200 + TAP_MADRID.radius + MAP_TAP_TOLERANCE_PX - 1, y: 200 };
+  assert.equal(pickCentreAt(justOutside, [TAP_MADRID], MAP_TAP_TOLERANCE_PX), 'madrid');
+  assert.equal(pickCentreAt({ x: justOutside.x + 2, y: 200 }, [TAP_MADRID], MAP_TAP_TOLERANCE_PX), null);
 });

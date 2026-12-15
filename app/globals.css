@@ -533,6 +533,57 @@ body {
   font-weight: 700;
 }
 
+/* Tablas en móvil. El corte (639.98px) es el de Tailwind `sm` (640px): por debajo se ocultan las columnas
+   secundarias (.col-secondary), su dato pasa a una segunda línea bajo el nombre (.row-extra) y las
+   cabeceras usan su versión corta (.hdr-short). Desde 640px todo queda como antes. */
+.row-extra {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.hdr-short {
+  display: none;
+  text-decoration: none;
+}
+
+@media (min-width: 640px) {
+  .row-extra {
+    display: none;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .card.table-card {
+    padding: 0.75rem;
+  }
+
+  .guide-table th,
+  .guide-table td {
+    padding: 0.5rem;
+  }
+
+  .guide-table th[scope="row"] {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .col-secondary,
+  .hdr-long {
+    display: none;
+  }
+
+  .hdr-short {
+    display: inline;
+    cursor: help;
+  }
+
+  .col-rate {
+    text-align: right;
+    font-weight: 700;
+  }
+}
+
 .tag {
   display: inline-block;
   padding: 0.2rem 0.5rem;
@@ -695,7 +746,8 @@ body {
 
   .map-frame {
     position: relative;
-    height: min(65svh, 560px);
+    /* Móvil: la península llena el ancho y sobra alto (Francia, Marruecos); a partir de 640px, como antes. */
+    height: min(58svh, 440px);
     min-height: 320px;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);

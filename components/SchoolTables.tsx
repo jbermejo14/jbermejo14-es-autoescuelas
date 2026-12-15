@@ -2,6 +2,7 @@ import React from 'react';
 import { InternalLink } from '@/components/InternalLink';
 import { formatInteger } from '@/lib/format';
 import type { PlaceComparisonRow, SchoolResultGroup } from '@/lib/schoolView';
+import { ResponsiveHeading } from '@/components/ResponsiveHeading';
 import { examsText, firstShareText, RateValue } from '@/components/RateValue';
 
 /** Una tabla por prueba con una fila por permiso: total de la autoescuela. */
@@ -17,9 +18,13 @@ export function SchoolResultTables({ groups }: { groups: SchoolResultGroup[] }) 
                 <tr>
                   <th scope="col">Permiso</th>
                   <th scope="col">Exámenes</th>
-                  <th scope="col">Aprobados</th>
-                  <th scope="col">Porcentaje de aprobados</th>
-                  <th scope="col">A la primera</th>
+                  <th scope="col" className="col-secondary">Aprobados</th>
+                  <th scope="col" className="col-rate">
+                    <ResponsiveHeading long="Porcentaje de aprobados" short="%" />
+                  </th>
+                  <th scope="col">
+                    <ResponsiveHeading long="A la primera" short="1.ª" />
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -27,8 +32,8 @@ export function SchoolResultTables({ groups }: { groups: SchoolResultGroup[] }) 
                   <tr key={row.licence}>
                     <th scope="row">{row.licence}</th>
                     <td>{formatInteger(row.summary.exams)}</td>
-                    <td>{formatInteger(row.summary.passed)}</td>
-                    <td>
+                    <td className="col-secondary">{formatInteger(row.summary.passed)}</td>
+                    <td className="col-rate">
                       <RateValue summary={row.summary} />
                     </td>
                     <td>{firstShareText(row.summary)}</td>
@@ -68,9 +73,15 @@ export function PlaceComparisonTable({ rows, caption, placeHeading, scope, avera
           <thead>
             <tr>
               <th scope="col">{placeHeading}</th>
-              <th scope="col">Exámenes (práctico B) {scope}</th>
-              <th scope="col">% aprobados {scope}</th>
-              <th scope="col">{averageHeading}</th>
+              <th scope="col">
+                <ResponsiveHeading long={`Exámenes (práctico B) ${scope}`} short="Exámenes" />
+              </th>
+              <th scope="col" className="col-rate">
+                <ResponsiveHeading long={`% aprobados ${scope}`} short="% aprob." />
+              </th>
+              <th scope="col">
+                <ResponsiveHeading long={averageHeading} short="Media" />
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -80,7 +91,7 @@ export function PlaceComparisonTable({ rows, caption, placeHeading, scope, avera
                   <PlaceName row={row} />
                 </th>
                 <td>{examsText(row.school)}</td>
-                <td>
+                <td className="col-rate">
                   <RateValue summary={row.school} />
                 </td>
                 <td>

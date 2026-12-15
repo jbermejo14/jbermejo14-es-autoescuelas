@@ -2,6 +2,9 @@
 
 import React, { useMemo, useState } from 'react';
 import { InternalLink } from '@/components/InternalLink';
+import { ResponsiveHeading } from '@/components/ResponsiveHeading';
+import { RowExtraLine } from '@/components/RowExtraLine';
+import { formatExams } from '@/lib/format';
 import { provincePath } from '@/lib/routes';
 
 export interface SerializedProvinceRankingRow {
@@ -23,6 +26,11 @@ export interface ProvinceRankingTableClientProps {
 }
 
 type ProvinceSortKey = 'best' | 'worst' | 'theory' | 'first' | 'exams';
+
+/** Segunda línea de móvil: « 1.234 exámenes · 52 % a la primera · teórico 68 % ». */
+function extraLineText(row: SerializedProvinceRankingRow): string {
+  return `${formatExams(row.practicalExams)} · ${row.practicalFirstFormatted} a la primera · teórico ${row.theoryRateFormatted}`;
+}
 
 export function ProvinceRankingTableClient({ rows }: ProvinceRankingTableClientProps) {
   const [query, setQuery] = useState('');
@@ -79,12 +87,16 @@ export function ProvinceRankingTableClient({ rows }: ProvinceRankingTableClientP
             </caption>
             <thead>
               <tr>
-                <th scope="col">Pos.</th>
+                <th scope="col">
+                  <ResponsiveHeading long="Pos." short="#" fullText="Posición" />
+                </th>
                 <th scope="col">Provincia</th>
-                <th scope="col">Práctico del B</th>
-                <th scope="col">Exámenes</th>
-                <th scope="col">A la primera</th>
-                <th scope="col">Teórico del B</th>
+                <th scope="col" className="col-rate">
+                  <ResponsiveHeading long="Práctico del B" short="Práctico B" />
+                </th>
+                <th scope="col" className="col-secondary">Exámenes</th>
+                <th scope="col" className="col-secondary">A la primera</th>
+                <th scope="col" className="col-secondary">Teórico del B</th>
               </tr>
             </thead>
             <tbody>
@@ -93,11 +105,12 @@ export function ProvinceRankingTableClient({ rows }: ProvinceRankingTableClientP
                   <td>{pos}</td>
                   <th scope="row">
                     <InternalLink href={provincePath(row.slug)}>{row.label}</InternalLink>
+                    <RowExtraLine text={extraLineText(row)} />
                   </th>
-                  <td className="font-mono font-bold">{row.practicalRateFormatted}</td>
-                  <td>{row.practicalExamsFormatted}</td>
-                  <td>{row.practicalFirstFormatted}</td>
-                  <td className="font-mono">{row.theoryRateFormatted}</td>
+                  <td className="col-rate font-mono font-bold">{row.practicalRateFormatted}</td>
+                  <td className="col-secondary">{row.practicalExamsFormatted}</td>
+                  <td className="col-secondary">{row.practicalFirstFormatted}</td>
+                  <td className="col-secondary font-mono">{row.theoryRateFormatted}</td>
                 </tr>
               ))}
               {visibleRows.length === 0 && (

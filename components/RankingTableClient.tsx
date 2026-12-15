@@ -2,6 +2,9 @@
 
 import React, { useMemo, useState } from 'react';
 import { InternalLink } from '@/components/InternalLink';
+import { ResponsiveHeading } from '@/components/ResponsiveHeading';
+import { RowExtraLine } from '@/components/RowExtraLine';
+import { formatExams } from '@/lib/format';
 import { schoolPath } from '@/lib/routes';
 
 export interface SerializedRankingRow {
@@ -25,6 +28,14 @@ export interface RankingTableClientProps {
 }
 
 type SortKey = 'rate' | 'exams' | 'first';
+
+const NO_FIRST_SHARE = '–';
+
+/** Segunda línea de móvil: « 1.234 exámenes · 52 % a la primera » (sin la parte de la primera si no se muestra). */
+function extraLineText(row: SerializedRankingRow): string {
+  const exams = formatExams(row.exams);
+  return row.firstText === NO_FIRST_SHARE ? exams : `${exams} · ${row.firstText} a la primera`;
+}
 
 export function RankingTableClient({ rows, scope, caption, noticeText, dataNoticeId }: RankingTableClientProps) {
   const [query, setQuery] = useState('');
@@ -78,11 +89,15 @@ export function RankingTableClient({ rows, scope, caption, noticeText, dataNotic
             <caption className="text-left text-sm text-muted p-3">{caption}</caption>
             <thead>
               <tr>
-                <th scope="col">Pos.</th>
+                <th scope="col">
+                  <ResponsiveHeading long="Pos." short="#" fullText="Posición" />
+                </th>
                 <th scope="col">Autoescuela</th>
-                <th scope="col">Aprobados {scope}</th>
-                <th scope="col">Exámenes</th>
-                <th scope="col">A la primera</th>
+                <th scope="col" className="col-rate">
+                  <ResponsiveHeading long={`Aprobados ${scope}`} short="Aprobados" />
+                </th>
+                <th scope="col" className="col-secondary">Exámenes</th>
+                <th scope="col" className="col-secondary">A la primera</th>
               </tr>
             </thead>
             <tbody>
@@ -95,10 +110,11 @@ export function RankingTableClient({ rows, scope, caption, noticeText, dataNotic
                     ) : (
                       row.displayName
                     )}
+                    <RowExtraLine text={extraLineText(row)} />
                   </th>
-                  <td>{row.rateFormatted}</td>
-                  <td>{row.examsFormatted}</td>
-                  <td>{row.firstText}</td>
+                  <td className="col-rate">{row.rateFormatted}</td>
+                  <td className="col-secondary">{row.examsFormatted}</td>
+                  <td className="col-secondary">{row.firstText}</td>
                 </tr>
               ))}
               {visibleRows.length === 0 && (
