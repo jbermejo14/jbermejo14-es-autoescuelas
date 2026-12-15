@@ -207,7 +207,7 @@ export function distanceKm(aLat: number, aLon: number, bLat: number, bLon: numbe
 export function nearestCentres(centres: readonly MapCentre[], lat: number, lon: number, n: number): { centre: MapCentre; km: number }[];
 ```
 
-Las nombres de autoescuela, centro y provincia ya van legibles (`displayName`, `centreLabel`, `provinceLabel`). Porcentajes como proporción 0–1 (se formatean en el cliente con `formatPercent`).
+Los centros « sin especificar » con ubicación en overrides entran en `centres`; los demás van en `MapData.unlocated` (`MapCentreInfo[]`: un `MapCentre` sin `lat` ni `lon`), que solo alimenta la lista. Las nombres de autoescuela, centro y provincia ya van legibles (`displayName`, `centreLabel`, `provinceLabel`). Porcentajes como proporción 0–1 (se formatean en el cliente con `formatPercent`).
 
 Entrega al cliente: route handler `app/mapa/datos.json/route.ts` con `export const dynamic = 'force-static'` y `GET` que devuelve `Response.json(buildMapData(...))`. La exportación estática lo escribe como `out/mapa/datos.json`: siempre coincide con los datos de las páginas, sin paso manual. (Si la exportación no lo genera, se escribe desde `scripts/build-search-index.ts` a `public/mapa-datos.json`; lo decide la sesión principal al compilar.)
 

@@ -37,9 +37,11 @@ export default function MapPage() {
           Cada círculo es un centro de examen, coloreado según su porcentaje de aprobados en la prueba elegida frente a la media nacional. Periodo: {formatPeriod(data.period)}. Fuente: {SOURCE_NAME}.
         </p>
       </div>
-      <ExamMap defaultRanking={<CentreRanking rows={rankingRows(data.centres, defaultOption.id)} optionLabel={defaultOption.label} />} />
-      <AdSlot />
+      <ExamMap
+        defaultRanking={<CentreRanking rows={rankingRows(data.centres, defaultOption.id, data.unlocated)} optionLabel={defaultOption.label} />}
+      />
       <DataNotice />
+      <AdSlot />
     </main>
   );
 }

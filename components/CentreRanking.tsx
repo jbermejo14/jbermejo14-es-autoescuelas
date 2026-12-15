@@ -8,6 +8,7 @@ import type { RankingRow } from '@/lib/mapView';
 
 const FEW_EXAMS_TEXT = 'pocos exámenes';
 const NO_POSITION = '–';
+const UNLOCATED_TEXT = 'sin ubicación en el mapa';
 
 export interface CentreRankingProps {
   /** Filas ya ordenadas con `rankingRows`. */
@@ -29,6 +30,7 @@ function RankingBody({ rows }: { rows: RankingRow[] }) {
           <th scope="row">
             <InternalLink href={row.href}>{row.name}</InternalLink>
             <span className="map-ranking-province text-muted">{row.province}</span>
+            {!row.located && <span className="map-ranking-province text-muted">{UNLOCATED_TEXT}</span>}
           </th>
           <td className={row.rate === null ? 'text-muted' : undefined}>
             {row.rate === null ? FEW_EXAMS_TEXT : formatPercent(row.rate)}

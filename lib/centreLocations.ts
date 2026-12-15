@@ -74,8 +74,18 @@ export function parseCentreLocations(content: unknown): Map<string, CentreLocati
   return parseCentreLocationEntries(content.locations, 'data/exam-centre-locations.json');
 }
 
-/** Lee data/exam-centre-locations.json desde `process.cwd()`. Error claro si falta o está mal formado. */
+let cachedLocations: ReadonlyMap<string, CentreLocation> | null = null;
+
+/**
+ * Lee data/exam-centre-locations.json desde `process.cwd()` (una vez por proceso: lo llaman las
+ * páginas de centro y los datos del mapa). Error claro si falta o está mal formado.
+ */
 export function loadCentreLocations(): ReadonlyMap<string, CentreLocation> {
+  if (cachedLocations === null) cachedLocations = readCentreLocations();
+  return cachedLocations;
+}
+
+function readCentreLocations(): ReadonlyMap<string, CentreLocation> {
   let text: string;
   try {
     text = readFileSync(CENTRE_LOCATIONS_PATH, 'utf8');

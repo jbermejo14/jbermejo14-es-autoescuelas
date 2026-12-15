@@ -1,10 +1,9 @@
-// Lógica pura de la vista del mapa: colores, estilo de marcadores, parámetros de la URL, orden de la
-// lista y textos de comparación. Es seguro importarla desde el cliente: no toca fs ni Leaflet.
-// Las funciones de color, radio y distancia (`rateClass`, `markerRadius`, `distanceKm`,
-// `nearestCentres`) repiten las de `lib/mapData.ts` porque ese módulo importa `lib/schools.ts` (fs)
-// y no puede llegar al bundle del cliente. Mismos nombres y mismo comportamiento.
+// Lógica pura de la vista del mapa: colores, tamaño de marcadores, distancias, parámetros de la URL,
+// orden de la lista y textos. Es la fuente única de `rateClass`, `markerRadius`, `distanceKm` y
+// `nearestCentres` (`lib/mapData.ts` las reexporta). Es seguro importarla desde el cliente: no toca fs
+// ni Leaflet, y de `lib/mapData.ts` solo importa tipos (ese módulo importa `lib/schools.ts`, que usa fs).
 import { formatPercent } from './format';
-import type { MapCentre, MapCentreStat } from './mapData';
+import type { MapCentre, MapCentreInfo, MapCentreStat } from './mapData';
 
 /** Clase de color frente a la media nacional. */
 export type RateClass = 'much-lower' | 'lower' | 'similar' | 'higher' | 'much-higher' | 'few-exams';
@@ -17,6 +16,11 @@ export const RATE_CLASS_MUCH_HIGHER_MIN = 10;
 /** Radio mínimo y máximo de los marcadores, en px. */
 export const MARKER_MIN_RADIUS = 7;
 export const MARKER_MAX_RADIUS = 22;
+/** Factor del radio según el zoom: pequeño con la vista de toda España, normal desde `MARKER_FULL_SIZE_ZOOM`. */
+export const MARKER_FAR_ZOOM_MAX = 5;
+export const MARKER_FAR_ZOOM_FACTOR = 0.55;
+export const MARKER_MID_ZOOM_FACTOR = 0.75;
+export const MARKER_FULL_SIZE_ZOOM = 7;
 
 const EARTH_RADIUS_KM = 6371;
 const DEGREES_TO_RADIANS = Math.PI / 180;
@@ -39,19 +43,23 @@ export const MARKER_SELECTED_COLOR = '#000000';
 export const MARKER_OUTLINE_WEIGHT = 1.5;
 export const MARKER_SELECTED_WEIGHT = 3;
 export const MARKER_FILL_OPACITY = 0.85;
+/** Punto azul de la posición del visitante. */
 export const USER_POSITION_COLOR = '#1d4ed8';
+export const USER_POSITION_OUTLINE_COLOR = '#ffffff';
+export const USER_POSITION_RADIUS = 8;
+export const USER_POSITION_WEIGHT = 2;
+export const USER_POSITION_FILL_OPACITY = 1;
 
 /** Clases con relleno, de « mucho peor » a « mucho mejor »: el orden de la leyenda. */
 export const LEGEND_CLASSES = ['much-lower', 'lower', 'similar', 'higher', 'much-higher'] as const;
 
-/** Texto de cada clase en la leyenda. */
-export const RATE_CLASS_LABELS: Readonly<Record<RateClass, string>> = {
+/** Texto de cada clase con relleno, para lectores de pantalla (la leyenda visual solo muestra colores). */
+export const RATE_CLASS_LABELS: Readonly<Record<Exclude<RateClass, 'few-exams'>, string>> = {
   'much-lower': '10 puntos o más por debajo de la media',
   lower: 'Entre 3 y 10 puntos por debajo de la media',
   similar: 'Cerca de la media (menos de 3 puntos de diferencia)',
   higher: 'Entre 3 y 10 puntos por encima de la media',
   'much-higher': '10 puntos o más por encima de la media',
-  'few-exams': 'Pocos exámenes: sin porcentaje',
 };
 
 /** Zonas del mapa: [[sur, oeste], [norte, este]]. La península incluye Baleares, Ceuta y Melilla; es también la vista inicial. */
@@ -73,6 +81,8 @@ export const MAP_CANVAS_TOLERANCE = 10;
 export const RANKING_INITIAL_ROWS = 20;
 /** Centros que « Cerca de mí » enseña con su distancia. */
 export const NEARBY_COUNT = 3;
+/** Si el centro más cercano está a más de esta distancia, se avisa y no se acerca el mapa. */
+export const NEARBY_FAR_KM = 300;
 
 const PARAM_TEST = 'prueba';
 const PARAM_CENTRE = 'centro';
@@ -123,6 +133,15 @@ export function nearestCentres(centres: readonly MapCentre[], lat: number, lon: 
     .map((centre) => ({ centre, km: distanceKm(lat, lon, centre.lat, centre.lon) }))
     .sort((a, b) => a.km - b.km)
     .slice(0, n);
+}
+
+/**
+ * Factor que se aplica al radio de los marcadores según el zoom: `MARKER_FAR_ZOOM_FACTOR` hasta
+ * `MARKER_FAR_ZOOM_MAX`, `MARKER_MID_ZOOM_FACTOR` hasta `MARKER_FULL_SIZE_ZOOM` (sin incluirlo) y 1 desde ahí.
+ */
+export function markerZoomFactor(zoom: number): number {
+  if (zoom <= MARKER_FAR_ZOOM_MAX) return MARKER_FAR_ZOOM_FACTOR;
+  return zoom < MARKER_FULL_SIZE_ZOOM ? MARKER_MID_ZOOM_FACTOR : 1;
 }
 
 /** Estilo de un marcador circular (opciones de `L.circleMarker`). */
@@ -191,10 +210,12 @@ export interface RankingRow {
   href: string;
   rate: number | null;
   exams: number;
+  /** `false` si el centro no está en el mapa (la lista lo etiqueta « sin ubicación en el mapa »). */
+  located: boolean;
 }
 
-function toRankingRow(centre: MapCentre, stat: MapCentreStat): RankingRow {
-  return { slug: centre.slug, name: centre.name, province: centre.province, href: centre.href, rate: stat.rate, exams: stat.exams };
+function toRankingRow(centre: MapCentreInfo, stat: MapCentreStat, located: boolean): RankingRow {
+  return { slug: centre.slug, name: centre.name, province: centre.province, href: centre.href, rate: stat.rate, exams: stat.exams, located };
 }
 
 function compareRankingRows(a: RankingRow, b: RankingRow): number {
@@ -205,13 +226,37 @@ function compareRankingRows(a: RankingRow, b: RankingRow): number {
 
 /**
  * Filas de la lista para una prueba: porcentaje descendente, desempate por exámenes y nombre; los de
- * pocos exámenes al final. Los centros sin exámenes de esa prueba no aparecen.
+ * pocos exámenes al final. Los centros sin exámenes de esa prueba no aparecen. `unlocated` son los
+ * centros sin ubicación: salen en la lista con `located: false`.
  */
-export function rankingRows(centres: readonly MapCentre[], optionId: string): RankingRow[] {
-  return centres
-    .filter((centre) => centre.stats[optionId] !== undefined)
-    .map((centre) => toRankingRow(centre, centre.stats[optionId]))
+export function rankingRows(centres: readonly MapCentre[], optionId: string, unlocated: readonly MapCentreInfo[] = []): RankingRow[] {
+  const rows = [
+    ...centres.map((centre) => ({ centre, located: true })),
+    ...unlocated.map((centre) => ({ centre, located: false })),
+  ];
+  return rows
+    .filter(({ centre }) => centre.stats[optionId] !== undefined)
+    .map(({ centre, located }) => toRankingRow(centre, centre.stats[optionId], located))
     .sort(compareRankingRows);
+}
+
+function totalExams(centres: readonly MapCentreInfo[], optionId: string): number {
+  return centres.reduce((sum, centre) => sum + (centre.stats[optionId]?.exams ?? 0), 0);
+}
+
+/**
+ * Proporción (0–1) de los exámenes de la prueba que son de centros sin ubicación (fuera del mapa).
+ * 0 si la prueba no tiene exámenes.
+ */
+export function unlocatedExamsShare(centres: readonly MapCentre[], unlocated: readonly MapCentreInfo[], optionId: string): number {
+  const outside = totalExams(unlocated, optionId);
+  const total = outside + totalExams(centres, optionId);
+  return total === 0 ? 0 : outside / total;
+}
+
+/** Línea bajo el mapa sobre los centros sin municipio: « El 12,5 % de los exámenes… ». */
+export function unlocatedNoticeText(share: number): string {
+  return `El ${formatPercent(share)} de los exámenes de esta prueba es de centros que la DGT publica sin municipio: no salen en el mapa, pero sí en la lista.`;
 }
 
 /** Comparación con la media nacional: « 2,3 puntos sobre la media nacional ». */

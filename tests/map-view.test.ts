@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { distanceKm as dataDistanceKm, markerRadius as dataMarkerRadius, rateClass as dataRateClass } from '../lib/mapData';
-import type { MapCentre } from '../lib/mapData';
+import type { MapCentre, MapCentreInfo } from '../lib/mapData';
 import {
   FEW_EXAMS_STROKE_COLOR,
   LEGEND_CLASSES,
+  MARKER_FAR_ZOOM_FACTOR,
+  MARKER_FULL_SIZE_ZOOM,
   MARKER_MAX_RADIUS,
+  MARKER_MID_ZOOM_FACTOR,
   MARKER_MIN_RADIUS,
   MARKER_SELECTED_COLOR,
   RATE_CLASS_COLORS,
@@ -15,11 +17,14 @@ import {
   distanceText,
   markerRadius,
   markerStyle,
+  markerZoomFactor,
   nearestCentres,
   parseMapSearch,
   rankingRows,
   rateClass,
   tooltipText,
+  unlocatedExamsShare,
+  unlocatedNoticeText,
 } from '../lib/mapView';
 
 const OPTION = 'b-practico';
@@ -42,12 +47,24 @@ test('colores: cinco clases con relleno y los valores del contrato', () => {
   assert.equal(FEW_EXAMS_STROKE_COLOR, '#737373');
 });
 
-test('las funciones de color, radio y distancia coinciden con las de mapData', () => {
-  for (const rate of [null, 0.2, 0.4, 0.45, 0.5, 0.55, 0.6, 0.8]) assert.equal(rateClass(rate, 0.5), dataRateClass(rate, 0.5));
-  for (const exams of [0, 10, 100, 1000]) assert.equal(markerRadius(exams, 1000), dataMarkerRadius(exams, 1000));
-  assert.equal(distanceKm(40.4, -3.7, 41.4, 2.2), dataDistanceKm(40.4, -3.7, 41.4, 2.2));
+test('rateClass, markerRadius y distanceKm de mapView', () => {
+  assert.equal(rateClass(null, 0.5), 'few-exams');
+  assert.equal(rateClass(0.4, 0.5), 'much-lower');
+  assert.equal(rateClass(0.5, 0.5), 'similar');
+  assert.equal(rateClass(0.6, 0.5), 'much-higher');
   assert.equal(markerRadius(0, 100), MARKER_MIN_RADIUS);
   assert.equal(markerRadius(100, 100), MARKER_MAX_RADIUS);
+  assert.ok(Math.abs(distanceKm(40.4168, -3.7038, 41.3874, 2.1686) - 505) <= 5);
+});
+
+test('markerZoomFactor: 0,55 hasta el zoom 5, 0,75 en el 6 y 1 desde el 7', () => {
+  assert.equal(markerZoomFactor(4), 0.55);
+  assert.equal(markerZoomFactor(5), MARKER_FAR_ZOOM_FACTOR);
+  assert.equal(markerZoomFactor(5.25), 0.75);
+  assert.equal(markerZoomFactor(6), MARKER_MID_ZOOM_FACTOR);
+  assert.equal(markerZoomFactor(6.75), 0.75);
+  assert.equal(markerZoomFactor(MARKER_FULL_SIZE_ZOOM), 1);
+  assert.equal(markerZoomFactor(13), 1);
 });
 
 test('nearestCentres ordena por distancia y limita', () => {
@@ -115,4 +132,26 @@ test('distanceText y tooltipText', () => {
   assert.equal(distanceText(12.4), '12 km');
   assert.match(tooltipText('Albacete', 0.523), /^Albacete · 52,3\s%$/);
   assert.equal(tooltipText('Soria', null), 'Soria · pocos exámenes');
+});
+
+function infoCentre(slug: string, exams: number | null): MapCentreInfo {
+  const { lat: _lat, lon: _lon, ...info } = viewCentre(slug, 0.5, exams);
+  return info;
+}
+
+test('rankingRows incluye los centros sin ubicación marcados como no localizados', () => {
+  const rows = rankingRows([viewCentre('mapa', 0.6, 10)], OPTION, [infoCentre('lista', 5), infoCentre('sin-prueba', null)]);
+  assert.deepEqual(rows.map((row) => [row.slug, row.located]), [['mapa', true], ['lista', false]]);
+});
+
+test('unlocatedExamsShare: proporción de exámenes fuera del mapa para la prueba elegida', () => {
+  const located = [viewCentre('a', 0.5, 75), viewCentre('b', 0.5, null)];
+  assert.equal(unlocatedExamsShare(located, [infoCentre('x', 25)], OPTION), 0.25);
+  assert.equal(unlocatedExamsShare(located, [], OPTION), 0);
+  assert.equal(unlocatedExamsShare([], [], OPTION), 0);
+  assert.equal(unlocatedExamsShare(located, [infoCentre('x', 25)], 'otra-prueba'), 0);
+});
+
+test('unlocatedNoticeText formatea el porcentaje', () => {
+  assert.match(unlocatedNoticeText(0.125), /^El 12,5\s%.*sin municipio.*no salen en el mapa, pero sí en la lista\.$/);
 });

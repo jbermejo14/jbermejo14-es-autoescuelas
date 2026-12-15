@@ -119,7 +119,8 @@ async function main(): Promise<void> {
   const existing = readExisting(process.argv.includes(REDO_ALL_FLAG));
   const locations = new Map<string, CentreLocation>();
   const missing: MissingCentre[] = [];
-  const centres = examCentres().filter((centre) => !isUnlocatedCentre(centre.name));
+  // Los centros « sin especificar » solo se copian si tienen ubicación manual en overrides.
+  const centres = examCentres().filter((centre) => !isUnlocatedCentre(centre.name) || overrides.has(centre.slug));
   for (const centre of centres) {
     const result = await resolveCentre(centre, overrides, existing);
     if (isMissing(result)) missing.push(result);

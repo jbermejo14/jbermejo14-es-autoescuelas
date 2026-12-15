@@ -1,6 +1,6 @@
-// Datos del mapa de aprobados por centro de examen: opciones de prueba, estadísticas por centro y
-// provincia, y utilidades de color, tamaño y distancia. Funciones puras; los hrefs van sin BASE_PATH
-// (lo añade el cliente).
+// Datos del mapa de aprobados por centro de examen: opciones de prueba y estadísticas por centro y
+// provincia. Funciones puras; los hrefs van sin BASE_PATH (lo añade el cliente). Las utilidades de color,
+// tamaño y distancia viven en `lib/mapView.ts` (que sí puede llegar al cliente) y se reexportan aquí.
 import type { ExamsDataset, ExamsPeriod, ResultEntry } from './aggregate';
 import { isUnlocatedCentre } from './centreLocations';
 import type { CentreLocation } from './centreLocations';
@@ -27,20 +27,20 @@ export const MAP_TOP_SCHOOLS = 5;
 /** Prueba que se muestra al abrir el mapa: el práctico del B. */
 export const DEFAULT_MAP_KEY: ResultKey = HEADLINE;
 
-/** Umbrales de color, en puntos porcentuales respecto a la media nacional. */
-export const RATE_CLASS_MUCH_LOWER_MAX = -10;
-export const RATE_CLASS_LOWER_MAX = -3;
-export const RATE_CLASS_HIGHER_MIN = 3;
-export const RATE_CLASS_MUCH_HIGHER_MIN = 10;
-/** Radio mínimo y máximo de los marcadores, en px. */
-export const MARKER_MIN_RADIUS = 7;
-export const MARKER_MAX_RADIUS = 22;
+export {
+  MARKER_MAX_RADIUS,
+  MARKER_MIN_RADIUS,
+  RATE_CLASS_HIGHER_MIN,
+  RATE_CLASS_LOWER_MAX,
+  RATE_CLASS_MUCH_HIGHER_MIN,
+  RATE_CLASS_MUCH_LOWER_MAX,
+  distanceKm,
+  markerRadius,
+  nearestCentres,
+  rateClass,
+} from './mapView';
+export type { RateClass } from './mapView';
 
-const EARTH_RADIUS_KM = 6371;
-const DEGREES_TO_RADIANS = Math.PI / 180;
-const PERCENT_FACTOR = 100;
-// Evita que la resta de dos proporciones deje un « −10,000000000000002 » en un borde exacto.
-const POINTS_PRECISION = 1e6;
 const ID_JOINER = '-';
 const LABEL_JOINER = ' · ';
 
@@ -77,17 +77,22 @@ export interface MapCentreStat {
   top: MapSchool[];
 }
 
-export interface MapCentre {
+/** Centro sin coordenadas: los « sin especificar » que no están en el mapa pero sí en la lista. */
+export interface MapCentreInfo {
   slug: string;
   name: string;
   province: string;
   provinceSlug: string;
   /** Página del centro. */
   href: string;
-  lat: number;
-  lon: number;
   /** Por `MapOption.id`; solo las opciones con algún examen en el centro. */
   stats: Record<string, MapCentreStat>;
+}
+
+/** Centro con ubicación: se dibuja en el mapa. */
+export interface MapCentre extends MapCentreInfo {
+  lat: number;
+  lon: number;
 }
 
 export interface MapProvince {
@@ -101,12 +106,12 @@ export interface MapData {
   period: ExamsPeriod;
   generatedAt: string;
   options: MapOption[];
+  /** Centros con ubicación: van al mapa y a la lista. */
   centres: MapCentre[];
+  /** Centros « sin especificar » sin ubicación: no van al mapa, solo a la lista (« sin ubicación en el mapa »). */
+  unlocated: MapCentreInfo[];
   provinces: MapProvince[];
 }
-
-/** Clase de color frente a la media nacional. */
-export type RateClass = 'much-lower' | 'lower' | 'similar' | 'higher' | 'much-higher' | 'few-exams';
 
 function sameKey(a: ResultKey, b: ResultKey): boolean {
   return a.examType === b.examType && a.licence === b.licence;
@@ -174,17 +179,19 @@ function buildCentreStats(centre: ExamCentre, options: MapOption[]): Record<stri
   return stats;
 }
 
-function buildMapCentre(centre: ExamCentre, location: CentreLocation, options: MapOption[]): MapCentre {
+function buildCentreInfo(centre: ExamCentre, options: MapOption[]): MapCentreInfo {
   return {
     slug: centre.slug,
     name: centreLabel(centre.name),
     province: provinceLabel(centre.province),
     provinceSlug: provinceSlug(centre.province),
     href: examCentrePath(centre.slug),
-    lat: location.lat,
-    lon: location.lon,
     stats: buildCentreStats(centre, options),
   };
+}
+
+function buildMapCentre(centre: ExamCentre, location: CentreLocation, options: MapOption[]): MapCentre {
+  return { ...buildCentreInfo(centre, options), lat: location.lat, lon: location.lon };
 }
 
 function buildMapProvinces(model: SchoolsModel, options: MapOption[]): MapProvince[] {
@@ -200,63 +207,32 @@ function buildMapProvinces(model: SchoolsModel, options: MapOption[]): MapProvin
   }));
 }
 
+/** Lanza un Error con los slugs de los centros con municipio que no tienen ubicación. */
+function assertAllLocated(centres: ExamCentre[], locations: ReadonlyMap<string, CentreLocation>): void {
+  const missing = centres.filter((centre) => !isUnlocatedCentre(centre.name) && !locations.has(centre.slug)).map((centre) => centre.slug);
+  if (missing.length === 0) return;
+  throw new Error(
+    `Faltan ubicaciones de ${missing.length} centros de examen: ${missing.join(', ')}. ` +
+      'Ejecuta « npm run geocode-centres » o añádelos a config/centre-location-overrides.json.',
+  );
+}
+
 /**
- * Datos del mapa. Excluye los centros « sin especificar ». Lanza un Error con la lista de slugs si algún
- * centro localizable no tiene ubicación (hay que ejecutar `npm run geocode-centres` o añadir overrides).
+ * Datos del mapa. Un centro « sin especificar » va al mapa si tiene ubicación (override) y, si no, a
+ * `unlocated`. Lanza un Error con la lista de slugs si algún centro con municipio no tiene ubicación
+ * (hay que ejecutar `npm run geocode-centres` o añadir overrides).
  */
 export function buildMapData(model: SchoolsModel, dataset: ExamsDataset, locations: ReadonlyMap<string, CentreLocation>): MapData {
   const options = mapOptions(dataset.national);
-  const localizable = model.examCentres.filter((centre) => !isUnlocatedCentre(centre.name));
-  const missing = localizable.filter((centre) => !locations.has(centre.slug)).map((centre) => centre.slug);
-  if (missing.length > 0) {
-    throw new Error(
-      `Faltan ubicaciones de ${missing.length} centros de examen: ${missing.join(', ')}. ` +
-        'Ejecuta « npm run geocode-centres » o añádelos a config/centre-location-overrides.json.',
-    );
-  }
+  assertAllLocated(model.examCentres, locations);
+  const located = model.examCentres.filter((centre) => locations.has(centre.slug));
+  const unlocated = model.examCentres.filter((centre) => !locations.has(centre.slug));
   return {
     period: dataset.period,
     generatedAt: dataset.generatedAt,
     options,
-    centres: localizable.map((centre) => buildMapCentre(centre, locations.get(centre.slug) as CentreLocation, options)),
+    centres: located.map((centre) => buildMapCentre(centre, locations.get(centre.slug) as CentreLocation, options)),
+    unlocated: unlocated.map((centre) => buildCentreInfo(centre, options)),
     provinces: buildMapProvinces(model, options),
   };
-}
-
-/**
- * Clase de color frente a la media nacional, en puntos porcentuales: ≤ −10 `much-lower`, (−10, −3]
- * `lower`, (−3, 3) `similar`, [3, 10) `higher`, ≥ 10 `much-higher`; `few-exams` si `rate` es `null`.
- */
-export function rateClass(rate: number | null, nationalRate: number): RateClass {
-  if (rate === null) return 'few-exams';
-  const points = Math.round((rate - nationalRate) * PERCENT_FACTOR * POINTS_PRECISION) / POINTS_PRECISION;
-  if (points <= RATE_CLASS_MUCH_LOWER_MAX) return 'much-lower';
-  if (points <= RATE_CLASS_LOWER_MAX) return 'lower';
-  if (points < RATE_CLASS_HIGHER_MIN) return 'similar';
-  if (points < RATE_CLASS_MUCH_HIGHER_MIN) return 'higher';
-  return 'much-higher';
-}
-
-/** Radio del círculo en px: proporcional a la raíz cuadrada de los exámenes, entre `MARKER_MIN_RADIUS` y `MARKER_MAX_RADIUS`. */
-export function markerRadius(exams: number, maxExams: number): number {
-  if (maxExams <= 0 || exams <= 0) return MARKER_MIN_RADIUS;
-  const share = Math.min(1, Math.sqrt(exams / maxExams));
-  return MARKER_MIN_RADIUS + (MARKER_MAX_RADIUS - MARKER_MIN_RADIUS) * share;
-}
-
-/** Distancia en km entre dos puntos (fórmula de haversine). */
-export function distanceKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
-  const dLat = (bLat - aLat) * DEGREES_TO_RADIANS;
-  const dLon = (bLon - aLon) * DEGREES_TO_RADIANS;
-  const h =
-    Math.sin(dLat / 2) ** 2 + Math.cos(aLat * DEGREES_TO_RADIANS) * Math.cos(bLat * DEGREES_TO_RADIANS) * Math.sin(dLon / 2) ** 2;
-  return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
-}
-
-/** Los `n` centros más cercanos a un punto, del más cercano al más lejano, con su distancia en km. */
-export function nearestCentres(centres: readonly MapCentre[], lat: number, lon: number, n: number): { centre: MapCentre; km: number }[] {
-  return centres
-    .map((centre) => ({ centre, km: distanceKm(lat, lon, centre.lat, centre.lon) }))
-    .sort((a, b) => a.km - b.km)
-    .slice(0, n);
 }

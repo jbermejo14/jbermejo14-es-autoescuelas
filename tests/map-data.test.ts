@@ -14,6 +14,7 @@ import {
   rateClass,
 } from '../lib/mapData';
 import type { MapCentre } from '../lib/mapData';
+import { loadCentreLocations } from '../lib/centreLocations';
 import { HEADLINE, buildSchoolsModel, examCentreSlug, loadDataset } from '../lib/schools';
 
 const THEORY = 'PRUEBA TEÓRICA';
@@ -62,6 +63,8 @@ function syntheticDataset(): ExamsDataset {
 function locationsFor(...centres: string[]): Map<string, CentreLocation> {
   return new Map(centres.map((name) => [examCentreSlug('Zaragoza', name), { lat: 41.65, lon: -0.88, osmName: name }]));
 }
+
+const UNSPECIFIED_SLUG = examCentreSlug('Zaragoza', 'Zaragoza ( municipio sin especificar)');
 
 function mapCentre(slug: string, lat: number, lon: number): MapCentre {
   return { slug, name: slug, province: 'P', provinceSlug: 'p', href: `/${slug}`, lat, lon, stats: {} };
@@ -145,10 +148,13 @@ test('buildMapData: centro sin ubicación lanza Error con su slug', () => {
   );
 });
 
-test('buildMapData excluye los centros sin especificar y trae periodo y opciones', () => {
+test('buildMapData deja los centros sin especificar sin ubicación en unlocated y trae periodo y opciones', () => {
   const dataset = syntheticDataset();
   const data = buildMapData(buildSchoolsModel(dataset), dataset, locationsFor('Zaragoza', 'Calatayud'));
   assert.deepEqual(data.centres.map((centre) => centre.slug), ['zaragoza-zaragoza', 'zaragoza-calatayud']);
+  assert.deepEqual(data.unlocated.map((centre) => centre.slug), [UNSPECIFIED_SLUG]);
+  assert.equal(data.unlocated[0].stats['b-practico'].exams, 20);
+  assert.equal('lat' in data.unlocated[0], false);
   assert.deepEqual(data.period, dataset.period);
   assert.equal(data.generatedAt, dataset.generatedAt);
   assert.deepEqual(data.options.map((option) => option.id), ['b-practico', 'b-teorico']);
@@ -191,4 +197,31 @@ test('buildMapData: provincias con su tasa por opción', () => {
   const dataset = syntheticDataset();
   const data = buildMapData(buildSchoolsModel(dataset), dataset, locationsFor('Zaragoza', 'Calatayud'));
   assert.deepEqual(data.provinces, [{ slug: 'zaragoza', name: 'Zaragoza', rates: { 'b-practico': 0.75, 'b-teorico': null } }]);
+});
+
+test('buildMapData: un centro sin especificar con ubicación va al mapa y no a unlocated', () => {
+  const dataset = syntheticDataset();
+  const locations = locationsFor('Zaragoza', 'Calatayud', 'Zaragoza ( municipio sin especificar)');
+  const data = buildMapData(buildSchoolsModel(dataset), dataset, locations);
+  assert.deepEqual(data.centres.map((centre) => centre.slug), ['zaragoza-zaragoza', 'zaragoza-calatayud', UNSPECIFIED_SLUG]);
+  assert.deepEqual(data.unlocated, []);
+});
+
+test('el centro de la isla de Tenerife está en el mapa con ubicación aproximada', () => {
+  const slug = examCentreSlug('Santa Cruz de Tenerife', 'Santa Cruz de Tenerife TENERIFE ( municipio sin especificar)');
+  const location = loadCentreLocations().get(slug);
+  assert.equal(location?.lat, 28.467178);
+  assert.match(location?.osmName ?? '', /^Isla de Tenerife \(ubicación aproximada/);
+});
+
+test('loadCentreLocations devuelve el mismo mapa en cada llamada (caché de módulo)', () => {
+  assert.equal(loadCentreLocations(), loadCentreLocations());
+});
+
+test('lib/mapData reexporta las utilidades de lib/mapView', async () => {
+  const view = await import('../lib/mapView');
+  assert.equal(rateClass, view.rateClass);
+  assert.equal(markerRadius, view.markerRadius);
+  assert.equal(distanceKm, view.distanceKm);
+  assert.equal(nearestCentres, view.nearestCentres);
 });

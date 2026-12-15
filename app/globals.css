@@ -730,14 +730,66 @@ body {
     gap: 0.75rem;
   }
 
+  /* Se parte en dos líneas cuando no cabe (móviles de 360-375 px): « Cerca de mí » arriba y el grupo
+     « Península | Canarias » debajo, cada uno a todo el ancho. */
   .map-controls-buttons {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
   }
 
-  .map-controls-buttons .btn {
+  .map-controls-buttons > .map-btn-primary {
     flex: 1 1 auto;
+    white-space: nowrap;
+  }
+
+  /* « Pocos exámenes » en la ficha: mismo bloque que el porcentaje, pero con el tamaño del texto normal. */
+  .map-card-few {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+  }
+
+  .map-btn-primary {
+    background-color: var(--on-accent-bg);
+    color: var(--on-accent-text);
+  }
+
+  .map-btn-primary:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+  }
+
+  .map-btn-primary:disabled {
+    opacity: 0.7;
+    cursor: wait;
+  }
+
+  /* Grupo segmentado: dos botones pegados con las esquinas exteriores redondeadas. */
+  .map-segmented {
+    display: flex;
+    flex: 1 1 auto;
+  }
+
+  .map-segmented .btn {
+    flex: 1 1 50%;
+    padding-inline: 0.75rem;
+  }
+
+  .map-segmented .btn:first-child {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .map-segmented .btn:last-child {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    margin-left: -1px;
+  }
+
+  /* Región con aviso siempre montada: vacía no ocupa hueco entre filas. */
+  .map-controls-notice:empty {
+    margin-top: -0.75rem;
   }
 
   @media (min-width: 768px) {
@@ -756,23 +808,30 @@ body {
     }
   }
 
-  .map-legend-list {
-    display: grid;
-    gap: 0.25rem 1.5rem;
-    margin: 0.5rem 0;
+  .map-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
   }
 
-  @media (min-width: 600px) {
-    .map-legend-list {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  .map-legend-list li {
+  /* Escala de cinco muestras con « menos » a la izquierda y « más » a la derecha. */
+  .map-legend-scale {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 0.5rem;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
+  }
+
+  .map-legend-swatches {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.25rem;
+  }
+
+  .map-link {
+    color: var(--accent-primary);
+    text-decoration: underline;
   }
 
   .map-legend-swatch {
@@ -783,13 +842,6 @@ body {
     border-radius: var(--radius-full);
     border: 1.5px solid #ffffff;
     box-shadow: 0 0 0 1px var(--border-hover);
-  }
-
-  .map-legend-swatch-empty {
-    background-color: transparent;
-    border-width: 2px;
-    border-style: solid;
-    box-shadow: none;
   }
 
   .map-card-rate {
