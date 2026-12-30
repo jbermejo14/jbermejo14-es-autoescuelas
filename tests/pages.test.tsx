@@ -5,7 +5,10 @@ import { join } from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import HomePage from '../app/page';
-import SchoolPage, { generateStaticParams as schoolParams } from '../app/autoescuela/[slug]/page';
+import SchoolPage, {
+  generateMetadata as schoolMetadata,
+  generateStaticParams as schoolParams,
+} from '../app/autoescuela/[slug]/page';
 import ProvincePage, { generateStaticParams as provinceParams } from '../app/provincia/[slug]/page';
 import ExamCentrePage, { generateStaticParams as centreParams } from '../app/centro-examen/[slug]/page';
 import sitemap from '../app/sitemap';
@@ -209,14 +212,16 @@ test('avisos de autoescuelas sin clasificar: singular y plural', () => {
   assert.ok(unrankedNotice(3, 'en Zaragoza').startsWith('3 autoescuelas más examinan en Zaragoza'));
 });
 
-test('mapa del sitio: todas las páginas de datos y ninguna legal', () => {
+test('mapa del sitio: provincias, centros y portadas, sin legales ni fichas de autoescuela', async () => {
   const entries = sitemap();
   const urls = entries.map((entry) => entry.url);
-  const expected = PAGES_FIXED_DATA_PAGES + provinces().length + examCentres().length + schoolsWithPage().length;
+  const expected = PAGES_FIXED_DATA_PAGES + provinces().length + examCentres().length;
   assert.equal(entries.length, expected);
   assert.equal(new Set(urls).size, urls.length);
-  assert.ok(urls.every((url) => !/aviso-legal|privacidad|cookies/.test(url)));
+  assert.ok(urls.every((url) => !/aviso-legal|privacidad|cookies|\/autoescuela\//.test(url)));
   assert.ok(urls.every((url) => url.includes(PAGES_BASE_PATH)));
+  const meta = await schoolMetadata({ params: Promise.resolve({ slug: PAGES_SCHOOL_SLUG }) });
+  assert.deepEqual(meta.robots, { index: false, follow: true });
 });
 
 test('el índice del buscador no incluye el turno libre y coincide con las autoescuelas con página', () => {

@@ -29,7 +29,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const school = schoolBySlug((await params).slug);
-  return school === undefined ? {} : toMetadata(schoolSeo(school, loadDataset().period));
+  return school === undefined ? {} : toMetadata(schoolSeo(school, loadDataset().period), { noindex: true });
 }
 
 function schoolBreadcrumbs(school: School) {

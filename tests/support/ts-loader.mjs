@@ -46,7 +46,9 @@ function projectBasePath(specifier, parentURL) {
   }
   const isRelative = specifier.startsWith('./') || specifier.startsWith('../');
   if (isRelative && parentURL?.startsWith('file:')) {
-    return resolvePath(dirname(fileURLToPath(parentURL)), specifier);
+    const parentPath = fileURLToPath(parentURL);
+    const baseDir = parentPath.endsWith('\\') || parentPath.endsWith('/') ? parentPath : dirname(parentPath);
+    return resolvePath(baseDir, specifier);
   }
   return null;
 }
